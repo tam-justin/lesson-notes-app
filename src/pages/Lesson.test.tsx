@@ -55,16 +55,23 @@ describe('LessonPage', () => {
     expect(summary).toHaveTextContent('Maya needed some support with for loops.')
   })
 
-  it('shows no quick-jot UI, even for a lesson that has old jots, and keeps them in the data', async () => {
+  it('has no quick-jot UI; old jots appear in Private notes, never in the parent note', async () => {
     const stored = JSON.parse(localStorage.getItem('lesson-notes:v1')!)
-    stored.lessons[0].jots = [{ id: 'j1', at: 1, text: 'old jot text' }]
+    stored.lessons[0].privateNotes = 'Tired today.'
+    stored.lessons[0].jots = [{ id: 'j2', at: 2, text: 'asked about clones' }, { id: 'j1', at: 1, text: 'old jot text' }]
     localStorage.setItem('lesson-notes:v1', JSON.stringify(stored))
     renderLesson()
-    expect(screen.queryByText('old jot text')).not.toBeInTheDocument()
-    expect(screen.queryByText(/jot/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /jot/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /Private notes/i })).toHaveValue(
+      'Tired today.\n\nQuick jots:\n- old jot text\n- asked about clones',
+    )
+    expect(screen.getByRole('region', { name: /Parent note/i })).not.toHaveTextContent('old jot text')
     await userEvent.type(screen.getByRole('textbox', { name: 'Plan for next week' }), 'x')
     await flushSave()
-    expect(JSON.parse(localStorage.getItem('lesson-notes:v1')!).lessons[0].jots).toHaveLength(1)
+    // Moved, not copied: a later load does not add them again.
+    const saved = JSON.parse(localStorage.getItem('lesson-notes:v1')!).lessons[0]
+    expect(saved.jots).toEqual([])
+    expect(saved.privateNotes.match(/old jot text/g)).toHaveLength(1)
   })
 
   it('puts the parent note after the form, and Delete lesson after everything', () => {

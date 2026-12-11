@@ -5,18 +5,28 @@ const read = () => window.location.hash.replace(/^#/, '') || '/'
 /** "/lessons/abc/note" and "/lessons/abc" are the same page with a different tab. */
 const page = (p: string) => p.split('/').slice(0, 3).join('/')
 
-export function useRoute() {
+/**
+ * The current hash path. `onLeave` runs in the same event as the route change, before the next page renders, so a
+ * state change it makes (such as discarding an empty lesson) never shows on the new page first.
+ */
+export function useRoute(onLeave?: (prev: string, next: string) => void) {
   const [path, setPath] = useState(read)
+  const current = useRef(path)
+  const leave = useRef(onLeave)
+  useEffect(() => {
+    leave.current = onLeave
+  })
   const moved = useRef(false)
   useEffect(() => {
     const on = () => {
+      const prev = current.current
       const next = read()
-      setPath((prev) => {
-        // Switching tabs within a page keeps focus on the tab; a new page announces itself through its heading.
-        moved.current = page(prev) !== page(next)
-        return next
-      })
-      window.scrollTo(0, 0)
+      current.current = next
+      leave.current?.(prev, next)
+      // Switching tabs within a page keeps focus and scroll; a new page starts at the top and announces its heading.
+      moved.current = page(prev) !== page(next)
+      setPath(next)
+      if (moved.current) window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)

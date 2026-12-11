@@ -182,7 +182,7 @@ describe('leaving an empty lesson', () => {
 
   // As createLesson makes it: dated the day it was started, with the default project (Riley's only active one, p1).
   const fresh = (id: string, over: object = {}) =>
-    lesson(id, { date: today(), startedAt: Date.now(), projectId: 'p1', main: { name: '', concepts: [], details: '' }, ...over })
+    lesson(id, { date: today(), startedAt: Date.now(), projectId: 'p1', createdProjectId: 'p1', main: { name: '', concepts: [], details: '' }, ...over })
 
   it('discards it when you navigate away', async () => {
     seed([fresh('l1')])
@@ -200,8 +200,8 @@ describe('leaving an empty lesson', () => {
     expect(stored().lessons).toHaveLength(1)
 
     localStorage.clear()
-    // Switched from the default project to No project.
-    seed([fresh('l2', { projectId: null })])
+    // Created with no project, then given one made from inside the lesson (now the student's only active project).
+    seed([fresh('l2', { projectId: 'p1', createdProjectId: null })])
     window.location.hash = '#/lessons/l2'
     render(
       <StoreProvider>

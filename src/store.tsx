@@ -171,10 +171,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const createLesson: Store['createLesson'] = useCallback((studentId, projectId) => {
     const id = uid()
     setData((d) => {
+      const initial = projectId === undefined ? defaultProjectId(d, studentId) : projectId
       const lesson: Lesson = {
         id,
         studentId,
-        projectId: projectId === undefined ? defaultProjectId(d, studentId) : projectId,
+        projectId: initial,
+        createdProjectId: initial,
         date: today(),
         startedAt: Date.now(),
         warmup: blankActivity(),
@@ -199,7 +201,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const discardIfEmpty = useCallback((id: string) => {
-    setData((d) => (d.lessons.some((l) => l.id === id && isUntouchedLesson(l, d)) ? { ...d, lessons: d.lessons.filter((l) => l.id !== id) } : d))
+    setData((d) => (d.lessons.some((l) => l.id === id && isUntouchedLesson(l)) ? { ...d, lessons: d.lessons.filter((l) => l.id !== id) } : d))
   }, [])
 
   const setTheme = useCallback((theme: Theme) => setData((d) => ({ ...d, theme })), [])

@@ -8,7 +8,7 @@ Rules:
 2. Do not use filler such as "introductory", "foundational", "reinforce", "solidify", "demonstrate", "great", or "excellent".
 3. Say how the student did only as the FACTS say. Never blur different ratings together.
 4. Refer to the student by first name. Never use he, she, him, her, his, or hers. Use "they" or "their" sparingly, or repeat the name.
-5. Write activity names as plain words in the sentence, without quotes. You may fix an obvious one-letter typo in them (two letters in a long name); otherwise keep them exactly. Keep concept names as written.
+5. Write activity names as plain words in the sentence, without quotes. You may fix an obvious typo in them (two swapped letters, or one missing or extra letter; up to two letters in a long name); otherwise keep them exactly. Keep concept names as written.
 6. Mention each concept once, together with how the student did. Do not list the concepts separately before the ratings.
 7. Work an instructor's comment about a concept into a sentence of its own, with the student's name as the subject.
 8. Keep every number, tool name, and other detail from the instructor's notes. Where a note says "we" did something, keep "we"; do not change it to "they" or the student's name.
@@ -69,7 +69,7 @@ Rules:
 3. Keep the voice (first-person plural "we", warm and formal) and the tense. Where the draft says "we", keep "we"; never change it to "they" or the student's name.
    Keep every sentence, number, and tool name. Fix spelling and grammar errors you find, without rewording what is already correct.
 4. Refer to the student by first name. Never use he, she, him, her, his, or hers.
-5. The Activity line, when there is one, names the activity. Write it without quotes. You may fix an obvious one-letter typo in it (two letters in a long name); otherwise keep it exactly.
+5. The Activity line, when there is one, names the activity. Write it without quotes. You may fix an obvious typo in it (two swapped letters, or one missing or extra letter; up to two letters in a long name); otherwise keep it exactly.
 6. Output only the edited note text. No headings, no greeting, no sign-off, no commentary.`
 
 export const DRAFT_EXAMPLES: Example[] = [
@@ -138,6 +138,9 @@ const GENDERED = /\b(he|she|him|his|her|hers|himself|herself)\b/gi
 
 const norm = (s: string) => s.toLowerCase().replace(/[-_]/g, ' ')
 
+/** Separator for term lists in problem messages: a concept name can itself contain a comma ("if, else"). */
+export const TERMS = '; '
+
 function editDistance(a: string, b: string): number {
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
   for (let i = 1; i <= a.length; i++) {
@@ -180,19 +183,27 @@ const COMMON = new Set(
 )
 
 /**
- * A typo fix may change one letter (a swap of neighbours counts as one), or two in a name of eight letters or more;
+ * A typo fix may change one letter (a swap of neighbours counts as one; see sameName for short names), or two in a name of eight letters or more;
  * anything bigger means the model rewrote the name. Names are found in running text, so a short name cannot be
  * "fixed" into a different common word.
  */
 export const maxNameEdits = (name: string) => (compact(name).length >= 8 ? 2 : 1)
 
-function sameName(candidate: string, name: string): boolean {
+/**
+ * Whether `candidate` is `name`, allowing a small typo fix. A near-miss is never a common word or another term of the
+ * section (`avoid`), and in a short name one changed letter is a different word ("Snake" vs "Shake"), so only a swap
+ * of neighbours or a missing or extra letter counts there.
+ */
+function sameName(candidate: string, name: string, avoid: string[] = []): boolean {
   const a = compact(candidate)
   const b = compact(name)
   if (!a || !b) return false
   if (a === b) return true
-  if (b.length <= 4 && COMMON.has(a)) return false
-  return typoDistance(a, b) <= maxNameEdits(name)
+  if (COMMON.has(a) || avoid.some((t) => compact(t) === a)) return false
+  const d = typoDistance(a, b)
+  if (d > maxNameEdits(name)) return false
+  if (b.length < 8 && a.length === b.length && [...a].sort().join('') !== [...b].sort().join('')) return false
+  return true
 }
 
 /** The activity names in a section's facts ("Activity: Pong Game"; older facts quoted the name). */
@@ -210,7 +221,7 @@ const WORD = /[\p{L}\p{N}]+/gu
  * it. Words are compared without punctuation or spaces, and windows from one word up to one more than the name cover
  * lists ("Rock, Paper, Scissors"), hyphens ("Tic-Tac-Toe") and split or merged words ("TicTac Toe").
  */
-export function findName(text: string, name: string): string | null {
+export function findName(text: string, name: string, avoid: string[] = []): string | null {
   const words = [...text.matchAll(WORD)]
   const size = (name.match(WORD) ?? []).length
   // A name with no letters or digits (say, an emoji) has nothing to fuzzy-match: it must appear exactly.
@@ -222,7 +233,7 @@ export function findName(text: string, name: string): string | null {
       const start = words[i].index!
       const last = words[i + n - 1]
       const span = text.slice(start, last.index! + last[0].length)
-      if (sameName(span, name)) return span
+      if (sameName(span, name, avoid)) return span
     }
   }
   return null
@@ -246,7 +257,7 @@ function checkDraft(out: string, draft: string, knownTerms: string[], student = 
   if (paragraphs(out) < paragraphs(draft)) problems.push('it merged paragraphs; keep the same paragraph breaks as the draft')
 
   const back = knownTerms.filter((t) => !norm(draft).includes(norm(t)) && norm(out).includes(norm(t)))
-  if (back.length) problems.push(`it put back details the instructor removed: ${back.join(', ')}`)
+  if (back.length) problems.push(`it put back details the instructor removed: ${back.join(TERMS)}`)
 
   // A corrected spelling counts as the same word, so fixing typos is never "new content".
   const have = wordsOf(draft)
@@ -256,7 +267,7 @@ function checkDraft(out: string, draft: string, knownTerms: string[], student = 
     (w) => !(name && w.startsWith(name)) && !have.some((h) => near(w, h)),
   )
   const allowed = Math.max(2, Math.floor(have.length * 0.1))
-  if (novel.length > allowed) problems.push(`it added content that is not in the draft: ${novel.join(', ')}`)
+  if (novel.length > allowed) problems.push(`it added content that is not in the draft: ${novel.join(TERMS)}`)
   return problems
 }
 
@@ -288,7 +299,7 @@ function checkCoverage(out: string, sources: string[]): string[] {
   const outWords = wordsOf(out)
 
   const numbers = [...new Set(src.match(/\d+(?:\.\d+)?/g) ?? [])].filter((n) => !new RegExp(`(?<![\\d.])${n}(?![\\d])`).test(out))
-  if (numbers.length) problems.push(`it dropped numbers from the source: ${numbers.join(', ')}`)
+  if (numbers.length) problems.push(`it dropped numbers from the source: ${numbers.join(TERMS)}`)
 
   const outSentences = sentencesOf(out)
   for (const sentence of sources.flatMap(sentencesOf)) {
@@ -376,26 +387,38 @@ export function checkPolish(
     problems.push("it put the instructor's notes in the same paragraph; start them in a new paragraph after a blank line")
   }
   const missing = required.filter((t) => !norm(out).includes(norm(t)))
-  if (missing.length) problems.push(`it left out: ${missing.join(', ')}`)
+  if (missing.length) problems.push(`it left out: ${missing.join(TERMS)}`)
 
   const filler = [...new Set((out.match(FILLER) ?? []).map((w) => w.toLowerCase()))].filter(
     (w) => !new RegExp(`\\b${w}`, 'i').test(factText),
   )
-  if (filler.length) problems.push(`it added filler words not in the facts: ${filler.join(', ')}`)
+  if (filler.length) problems.push(`it added filler words not in the facts: ${filler.join(TERMS)}`)
 
   const pronouns = [...new Set((out.match(GENDERED) ?? []).map((w) => w.toLowerCase()))]
-  if (pronouns.length) problems.push(`it used gendered pronouns (${pronouns.join(', ')}); use the student's name instead`)
+  if (pronouns.length) problems.push(`it used gendered pronouns (${pronouns.join(TERMS)}); use the student's name instead`)
 
   // Activity names may have an obvious typo fixed, but must not be reworded or dropped. In a hand-edited section the
   // name is required only if the instructor kept it, spelled as they wrote it; text they quoted must survive too.
+  // A near-miss must not be another term in the section: "loops" is a concept, not a typo-fixed activity "Loop".
+  const avoid = [...required, ...(draft?.knownTerms ?? [])]
   const draftName = draft?.activity ? findName(draft.text, draft.activity) : null
-  const names = draft ? [...(draftName ? [draftName] : []), ...quoted(draft.text)] : activityNames(facts)
-  for (const name of new Set(names)) {
-    if (!findName(out, name)) {
-      const n = maxNameEdits(name)
-      problems.push(`it changed or dropped the activity name "${name}" (write it without quotes; you may fix a typo of at most ${n === 1 ? 'one letter' : 'two letters'})`)
+  // A draft checked without its activity (older callers) falls back to its quoted text, which is how older drafts
+  // marked the activity name.
+  const activities = draft
+    ? draft.activity ? (draftName ? [draftName] : []) : quoted(draft.text)
+    : activityNames(facts)
+  for (const name of new Set(activities)) {
+    if (!findName(out, name, avoid)) {
+      const fix = compact(name).length >= 8 ? 'two letters' : 'one letter, by a swap or a missing or extra letter'
+      problems.push(`it changed or dropped the activity name "${name}" (write it without quotes; you may fix a typo of at most ${fix})`)
     }
   }
+  // Text the instructor quoted is theirs and must survive as written.
+  const quotes = draft?.activity ? quoted(draft.text).filter((t) => !activities.some((a) => sameName(t, a))) : []
+  for (const text of new Set(quotes)) {
+    if (!squash(out).includes(squash(text))) problems.push(`it changed or dropped the quoted text "${text}"`)
+  }
+  const names = [...activities, ...quotes]
   // Quotes are only for text the source already quoted (an instructor's quote), never for new text.
   const inOutput = quoted(out)
   const stray = inOutput.filter(

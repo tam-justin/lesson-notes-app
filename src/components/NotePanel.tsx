@@ -7,6 +7,7 @@ import {
 import {
   activityName, blankSections, requiredTerms, resolveNote, sectionFacts, toHtml, toPlain, unratedCount, type ResolvedSection,
 } from '../lib/note'
+import { TERMS } from '../lib/polish'
 import type { Lesson, NoteEdit, Student } from '../types'
 import { Button, ConfirmDialog, Select, Textarea } from './ui'
 
@@ -19,13 +20,15 @@ interface Rejected {
 }
 
 const q = (s: string) => `“${s}”`
-const quoteList = (list: string) => list.split(', ').map(q).join(', ')
+// polish.ts joins term lists with TERMS ("; "), because a term itself can contain a comma ("if, else").
+const quoteList = (list: string) => list.split(TERMS).map(q).join(', ')
 
 /** The checks in lib/polish.ts describe problems for the model; these say the same thing to the instructor. */
 const REASONS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^it left out: (.+)/, (m) => `It dropped ${quoteList(m[1])}`],
   [/gendered pronouns \((.+?)\)/, (m) => `It used ${quoteList(m[1])}`],
-  [/activity name "(.+?)"/, (m) => `It changed the activity name ${q(m[1])}`],
+  [/activity name "(.+?)"/, (m) => `It changed or dropped the activity name ${q(m[1])}`],
+  [/quoted text "(.+?)"/, (m) => `It changed or dropped your quote ${q(m[1])}`],
   [/filler words not in the facts: (.+)/, (m) => `It added words you didn’t write: ${quoteList(m[1])}`],
   [/put back details the instructor removed: (.+)/, (m) => `It put back ${quoteList(m[1])}, which you removed`],
   [/added content that is not in the draft: (.+)/, (m) => `It added ${quoteList(m[1])}`],

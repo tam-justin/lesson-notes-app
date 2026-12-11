@@ -22,7 +22,7 @@ describe('checkPolish', () => {
   })
 
   it('rejects output that drops a concept', () => {
-    expect(checkPolish('We built a game board.', facts, ['loops', 'lists']).join()).toMatch(/left out: loops, lists/)
+    expect(checkPolish('We built a game board.', facts, ['loops', 'lists']).join()).toMatch(/left out: loops; lists/)
   })
 
   it('rejects invented filler words but allows words that were in the facts', () => {
@@ -262,6 +262,21 @@ describe('checkPolish on a hand-edited draft', () => {
     expect(checkPolish('Riley needed some support with lists.', [noName.text], [], noName)).toEqual([])
   })
 
+  it('does not accept a concept or a different word as the activity name', () => {
+    const facts = ['Activity: Loop', 'Concepts: loops']
+    expect(checkPolish('Riley worked independently on loops.', facts, ['loops']).join()).toMatch(/activity name "Loop"/)
+    expect(checkPolish('We built Shake. Riley did well.', ['Activity: Snake'], []).join()).toMatch(/activity name "Snake"/)
+    // A real typo fix (a swap) still passes.
+    expect(checkPolish('We built Snake. Riley did well.', ['Activity: Snaek'], [])).toEqual([])
+  })
+
+  it('reports an instructor quote separately from the activity name', () => {
+    const draft = { text: 'We built Maze Runner. Riley said "this is my favorite".', knownTerms: [], activity: 'Maze Runner' }
+    const problems = checkPolish('We built Maze Runner. Riley liked it.', [draft.text], [], draft).join()
+    expect(problems).toMatch(/quoted text "this is my favorite"/)
+    expect(problems).not.toMatch(/activity name/)
+  })
+
   it('keeps checking a name an older draft quoted', () => {
     const old = { text: 'We worked on "Maze Runner". Riley did well.', knownTerms: [] }
     expect(checkPolish('We worked on Maze Runner. Riley did well.', [old.text], [], old)).toEqual([])
@@ -310,7 +325,7 @@ describe('checkPolish keeps the instructor\'s details', () => {
   it('rejects a dropped number, but not one that was kept', () => {
     const text = 'We ran the timer for 2 mins and 30 rounds.'
     expect(checkPolish('We ran the timer for 2 mins and 30 rounds.', [text], [], noKnown(text))).toEqual([])
-    expect(checkPolish('We ran the timer for a few mins and many rounds.', [text], [], noKnown(text)).join()).toMatch(/dropped numbers.*2, 30/)
+    expect(checkPolish('We ran the timer for a few mins and many rounds.', [text], [], noKnown(text)).join()).toMatch(/dropped numbers.*2; 30/)
   })
 
   it('rejects "we" turned into a name or "they"', () => {

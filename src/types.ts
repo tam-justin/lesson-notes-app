@@ -42,6 +42,8 @@ export interface Lesson {
   id: string
   studentId: string
   projectId: string | null
+  /** The project the lesson was created with, so a lesson whose project was changed on purpose is never auto-discarded. */
+  createdProjectId?: string | null
   date: string
   startedAt: number
   warmup: Activity
