@@ -4,10 +4,11 @@ import {
   restoreParagraphs, REVIEW_SYSTEM, reviewMessage, SYSTEM,
 } from './polish'
 
+/** Labels say what the choice means for the note and the download; the model name is secondary. */
 export const MODELS = [
-  { id: 'Qwen3-8B-q4f16_1-MLC', label: 'Qwen3 8B, 5.7 GB' },
-  { id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC', label: 'Llama 3.1 8B, 5 GB' },
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Low memory (Qwen2.5 3B, 2.5 GB)' },
+  { id: 'Qwen3-8B-q4f16_1-MLC', label: 'Best quality · 5.7 GB download', short: 'Best quality', name: 'Qwen3 8B' },
+  { id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC', label: 'Good quality · 5 GB download', short: 'Good quality', name: 'Llama 3.1 8B' },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Smaller, less accurate · 2.5 GB', short: 'Smaller model', name: 'Qwen2.5 3B' },
 ] as const
 
 /** The default on a capable GPU, used until the user picks one. */
@@ -16,7 +17,7 @@ export const LOW_MEMORY_MODEL = MODELS[2].id
 
 /** Shown when the low-memory model is selected. */
 export const LOW_MEMORY_NOTE =
-  'The low-memory model is less accurate: it can drop verbs, reword activity names, or blur ratings. Read each section carefully before copying.'
+  'The smaller model is less accurate: it can drop verbs, reword activity names, or blur ratings. Read each section carefully before copying.'
 
 /** Qwen3 "thinks" aloud by default; the note must contain only the prose. */
 const needsThinkingOff = (modelId: string) => modelId.startsWith('Qwen3')

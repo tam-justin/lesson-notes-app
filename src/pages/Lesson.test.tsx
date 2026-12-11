@@ -51,70 +51,25 @@ describe('LessonPage', () => {
     expect(summary).toHaveTextContent('Maya needed some support with for loops.')
   })
 
-  it('has a Jot placeholder short enough for the narrow column', () => {
+  it('shows no quick-jot UI, even for a lesson that has old jots, and keeps them in the data', async () => {
+    const stored = JSON.parse(localStorage.getItem('lesson-notes:v1')!)
+    stored.lessons[0].jots = [{ id: 'j1', at: 1, text: 'old jot text' }]
+    localStorage.setItem('lesson-notes:v1', JSON.stringify(stored))
     renderLesson()
-    const placeholder = screen.getByLabelText('Quick jot').getAttribute('placeholder')!
-    expect(placeholder.length).toBeLessThanOrEqual(24)
-    expect(screen.getByText(/Press Enter to add it with the time/)).toBeInTheDocument()
+    expect(screen.queryByText('old jot text')).not.toBeInTheDocument()
+    expect(screen.queryByText(/jot/i)).not.toBeInTheDocument()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Plan for next week' }), 'x')
+    await flushSave()
+    expect(JSON.parse(localStorage.getItem('lesson-notes:v1')!).lessons[0].jots).toHaveLength(1)
   })
 
-  it('sends a jot into a section and removes it from the list', async () => {
+  it('puts the parent note after the form, and Delete lesson after everything', () => {
     renderLesson()
-    await userEvent.type(screen.getByLabelText('Quick jot'), 'finished fast{Enter}')
-    await userEvent.click(screen.getByRole('button', { name: 'Send "finished fast" to Warmup' }))
-    expect(screen.getByPlaceholderText(/Did they struggle/)).toHaveValue('finished fast')
-    expect(screen.queryByRole('button', { name: /Send "finished fast"/ })).not.toBeInTheDocument()
-  })
-
-  it('names each jot button after the jot it acts on, so a screen reader can tell them apart', async () => {
-    renderLesson()
-    const input = screen.getByLabelText('Quick jot')
-    await userEvent.type(input, 'first idea{Enter}')
-    await userEvent.type(input, 'second idea{Enter}')
-    for (const text of ['first idea', 'second idea']) {
-      for (const target of ['Warmup', 'Main', 'Next week']) {
-        expect(screen.getByRole('button', { name: `Send "${text}" to ${target}` })).toBeInTheDocument()
-      }
-      expect(screen.getByRole('button', { name: `Delete jot "${text}"` })).toBeInTheDocument()
-    }
-  })
-
-  it('folds a long jot list to the newest two, and shows the rest on request', async () => {
-    renderLesson()
-    const input = screen.getByLabelText('Quick jot')
-    for (const t of ['one', 'two', 'three', 'four']) await userEvent.type(input, `${t}{Enter}`)
-    expect(screen.queryByRole('button', { name: /Show/ })).toBeInTheDocument()
-    expect(screen.getByText('four')).toBeInTheDocument()
-    expect(screen.getByText('three')).toBeInTheDocument()
-    expect(screen.queryByText('two')).not.toBeInTheDocument()
-    expect(screen.queryByText('one')).not.toBeInTheDocument()
-
-    const toggle = screen.getByRole('button', { name: 'Show all 4 jots' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(toggle)
-    for (const t of ['one', 'two', 'three', 'four']) expect(screen.getByText(t)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
-    expect(screen.queryByText('one')).not.toBeInTheDocument()
-  })
-
-  it('does not show the fold control for two jots or fewer', async () => {
-    renderLesson()
-    const input = screen.getByLabelText('Quick jot')
-    await userEvent.type(input, 'a{Enter}')
-    await userEvent.type(input, 'b{Enter}')
-    expect(screen.queryByRole('button', { name: /Show/ })).not.toBeInTheDocument()
-  })
-
-  it('deletes only the chosen jot', async () => {
-    renderLesson()
-    const input = screen.getByLabelText('Quick jot')
-    await userEvent.type(input, 'keep me{Enter}')
-    await userEvent.type(input, 'drop me{Enter}')
-    await userEvent.click(screen.getByRole('button', { name: 'Delete jot "drop me"' }))
-    expect(screen.queryByText('drop me')).not.toBeInTheDocument()
-    expect(screen.getByText('keep me')).toBeInTheDocument()
+    const form = screen.getByRole('region', { name: 'Private notes' })
+    const summary = screen.getByRole('region', { name: 'Parent note' })
+    const del = screen.getByRole('button', { name: /Delete lesson/ })
+    expect(form.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(summary.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('lets you pick between the student’s projects', async () => {

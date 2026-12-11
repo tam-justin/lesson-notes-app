@@ -21,12 +21,12 @@ describe('templateNote', () => {
   })
 
   it('uses the first name and "we" voice', () => {
-    expect(note[0].body).toContain('We started with "Fix the maze".')
+    expect(note[0].body).toContain('We started with Fix the maze.')
     expect(note[0].body).toContain('Maya handled variables with ease and worked independently on loops.')
   })
 
   it('groups concepts by rating, best first, at most two ratings per sentence', () => {
-    expect(note[1].body).toContain('Our main activity was "Enemy spawning".')
+    expect(note[1].body).toContain('Our main activity was Enemy spawning.')
     expect(note[1].body).toContain('Maya worked independently on lists and needed some support with conditionals.')
     expect(note[1].body).toContain('Maya found functions challenging and needed a lot of guidance.')
   })
@@ -47,7 +47,7 @@ describe('templateNote', () => {
 
   it('keeps a non-verb comment as its own clause', () => {
     const l = lesson({ main: { name: '', concepts: [concept('lists', 2, 'Indexing was tricky')], details: '' } })
-    expect(templateNote(student(), l)[1].body).toContain('Regarding lists, indexing was tricky.')
+    expect(templateNote(student(), l)[1].body).toContain('With lists, indexing was tricky.')
   })
 
   it('never leaks private notes', () => {

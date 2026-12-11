@@ -51,20 +51,20 @@ describe('NotePanel', () => {
     render(<Harness />)
     expect(screen.getByText(/Still blank/)).toHaveTextContent('Still blank: Main activity, Plan for next week')
     expect(screen.getByText(/Still blank/)).toHaveAttribute('role', 'status')
-    expect(screen.getByRole('button', { name: /Plain text/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Copy as plain text' })).toBeEnabled()
   })
 
   it('disables polish, copy and mark-as-written while the whole note is empty, and enables them once there is text', async () => {
     render(<Harness initial={makeLesson()} />)
     expect(screen.getByText(/Nothing to copy yet/)).toHaveAttribute('role', 'status')
-    for (const name of [/Rich text/, /Plain text/, /Polish with AI/]) {
+    for (const name of [/Copy note/, /Copy as plain text/, /Polish with AI/]) {
       expect(screen.getByRole('button', { name })).toBeDisabled()
     }
-    expect(screen.getByRole('checkbox', { name: /Mark note as written/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /Note written/ })).toBeDisabled()
 
     await userEvent.type(box('Plan for next week'), 'Start levels.')
-    expect(screen.getByRole('button', { name: /Plain text/ })).toBeEnabled()
-    expect(screen.getByRole('checkbox', { name: /Mark note as written/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Copy as plain text' })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: /Note written/ })).toBeEnabled()
     expect(screen.getByText(/Still blank/)).toHaveTextContent('Still blank: Warmup, Main activity')
   })
 
@@ -83,7 +83,7 @@ describe('NotePanel', () => {
     render(<Harness />)
     await userEvent.click(screen.getByRole('button', { name: /Polish with AI/ }))
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Your draft is unchanged. Close other tabs and try again, or choose the low-memory model.')
+    expect(alert).toHaveTextContent('Your draft is unchanged. Close other tabs and try again, or choose the smaller model in AI options.')
     expect(alert).not.toHaveTextContent('Device lost')
     Reflect.deleteProperty(navigator, 'gpu')
   })
@@ -91,11 +91,48 @@ describe('NotePanel', () => {
   it('copies the edited text as plain text', async () => {
     render(<Harness />)
     await userEvent.type(box('Plan for next week'), 'Start levels.')
-    await userEvent.click(screen.getByRole('button', { name: /Plain text/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Copy as plain text' }))
     const text = writeText.mock.calls[0][0] as string
     expect(text).toContain('Plan for next week\nStart levels.')
     expect(text).not.toContain('PRIVATE-TEXT')
     expect(await screen.findByRole('button', { name: /Copied/ })).toBeInTheDocument()
+  })
+
+  it('has one primary action, Copy note, and Polish is secondary', () => {
+    render(<Harness />)
+    const copyNote = screen.getByRole('button', { name: 'Copy note' })
+    expect(copyNote.className).toContain('bg-ink')
+    expect(screen.getByRole('button', { name: /Polish with AI/ }).className).not.toContain('bg-ink')
+    expect(screen.getAllByRole('button').filter((b) => b.className.includes('bg-ink'))).toHaveLength(1)
+  })
+
+  it('marks the note written when copied, with an Undo', async () => {
+    render(<Harness />)
+    await userEvent.click(screen.getByRole('button', { name: 'Copy note' }))
+    expect(await screen.findByText(/Marked as written/)).toBeInTheDocument()
+    expect(latest.noteWritten).toBe(true)
+    expect(screen.getByRole('checkbox', { name: /Note written/ })).toBeChecked()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(latest.noteWritten).toBe(false)
+    expect(screen.queryByText(/Marked as written/)).not.toBeInTheDocument()
+  })
+
+  it('does not offer Undo when the note was already marked written', async () => {
+    render(<Harness initial={{ ...base, noteWritten: true }} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Copy as plain text' }))
+    expect(await screen.findByText(/Copied to clipboard/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    expect(latest.noteWritten).toBe(true)
+  })
+
+  it('keeps the model choice and review pass behind AI options, with a summary', () => {
+    render(<Harness />)
+    const summary = screen.getByText('AI options').closest('summary')!
+    expect(summary).toHaveTextContent('Best quality, review pass off')
+    expect(summary.closest('details')).not.toHaveAttribute('open')
+    expect(screen.getByLabelText('AI model').closest('details')).toBe(summary.closest('details'))
+    expect(screen.getByRole('option', { name: 'Smaller, less accurate · 2.5 GB' })).toBeInTheDocument()
   })
 
   it('picks up main-activity concepts added after the note was first viewed', () => {
@@ -110,11 +147,13 @@ describe('NotePanel', () => {
   it('keeps a hand edit but flags it when the lesson changes, with a way to take the update', async () => {
     render(<Harness />)
     await userEvent.type(box('Main activity'), 'My own words.')
-    expect(screen.getByRole('button', { name: /Reset to generated/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Undo my changes/ })).toBeInTheDocument()
 
     setLesson({ ...latest, main: { name: 'Enemies', concepts: [concept('lists', 2)], details: '' } })
     expect(await screen.findByText(/The lesson changed since you edited/)).toBeInTheDocument()
     expect(box('Main activity').value).toBe('My own words.')
+    // The updated draft can be read before choosing.
+    expect(screen.getByText('Show updated draft').closest('details')).toHaveTextContent('Maya needed some support with lists.')
 
     await userEvent.click(screen.getByRole('button', { name: 'Use updated draft' }))
     expect(box('Main activity').value).toContain('lists')
@@ -145,7 +184,7 @@ describe('NotePanel', () => {
     expect(screen.queryByRole('button', { name: /Reset note/ })).not.toBeInTheDocument()
 
     await userEvent.type(box('Warmup'), ' Extra.')
-    await userEvent.click(screen.getByRole('checkbox', { name: /Mark note as written/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Note written/ }))
     await userEvent.click(screen.getByRole('button', { name: /Reset note/ }))
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset note' }))
 
@@ -212,6 +251,16 @@ describe('NotePanel', () => {
       const input = vi.mocked(polishSection).mock.calls[0][1]
       expect(input.draft).toBe('My own words about the maze.')
       expect(input.facts.join(' ')).not.toContain('worked independently on loops')
+    })
+
+    it('explains a rejected polish in plain words and links to the section', async () => {
+      vi.mocked(polishSection).mockResolvedValue({ text: 'x', ok: false, problems: ['it left out: loops', 'it used gendered pronouns (he); use the student\'s name instead'] })
+      render(<Harness />)
+      await userEvent.click(screen.getByRole('button', { name: /Polish with AI/ }))
+      const link = await screen.findByRole('button', { name: 'Warmup' })
+      expect(link.closest('li')).toHaveTextContent('Warmup: It dropped “loops”. It used “he”.')
+      await userEvent.click(link)
+      expect(document.activeElement).toBe(box('Warmup'))
     })
 
     it('defaults to the low-memory model when no GPU adapter is available', async () => {

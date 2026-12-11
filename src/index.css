@@ -131,12 +131,6 @@ h1, h2, h3 {
   );
 }
 
-@keyframes flash {
-  from { background: var(--hilite-soft); transform: translateY(8px); opacity: 0; }
-  to { background: transparent; transform: none; opacity: 1; }
-}
-.jot-new { animation: flash 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-
 /* A small inline message (an undo offer) arriving: fades and settles 4px. A transition, not keyframes, so it retargets
    if it is replaced mid-way. The reduced-motion rule below turns it off. */
 .enter {

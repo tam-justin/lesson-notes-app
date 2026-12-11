@@ -1,7 +1,6 @@
 import { ArrowLeft, Check, Lock, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ActivitySection } from '../components/ActivitySection'
-import { JotRail } from '../components/JotRail'
 import { NotePanel } from '../components/NotePanel'
 import { NoteSummary } from '../components/NoteSummary'
 import { ProjectDialog } from '../components/ProjectDialog'
@@ -139,9 +138,8 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                 />
               </section>
             </div>
-            {/* On phones the jots come first (the in-lesson action) and the note summary last; from lg up both sit in a sticky rail. */}
-            <aside aria-label="Quick capture and note" className="contents lg:sticky lg:top-6 lg:block lg:space-y-4 lg:self-start">
-              <div className="max-lg:order-first"><JotRail lesson={lesson} patch={patch} /></div>
+            {/* After the form in the DOM and on screen: on phones it follows the form, from lg up it is a sticky rail. */}
+            <aside aria-label="Note so far" className="lg:sticky lg:top-6 lg:self-start">
               <NoteSummary student={student} lesson={lesson} />
             </aside>
           </div>

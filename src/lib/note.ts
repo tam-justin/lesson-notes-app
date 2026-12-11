@@ -49,13 +49,13 @@ const VERB_FIRST = /^(\w+ed|got|had|made|ran|wrote|took|found|did|forgot|kept|kn
 
 /**
  * A comment is the instructor's fragment. One that starts with a verb ("forgot to reset the index") gets the student
- * as its subject; anything else ("indexing was tricky") stands on its own after "Regarding <concept>,".
+ * as its subject; anything else ("indexing was tricky") stands on its own after "With <concept>,".
  */
 function commentSentence(first: string, concept: string, text: string) {
   const end = /[.!?]$/.test(text) ? '' : '.'
   if (VERB_FIRST.test(text)) return `With ${concept}, ${first} ${text[0].toLowerCase()}${text.slice(1)}${end}`
   const keep = text.split(/\s/)[0] === first || /^[A-Z]{2,}|^I\b/.test(text)
-  return `Regarding ${concept}, ${keep ? text : text[0].toLowerCase() + text.slice(1)}${end}`
+  return `With ${concept}, ${keep ? text : text[0].toLowerCase() + text.slice(1)}${end}`
 }
 
 /** A concept joins the note once it is rated; until then the instructor has not said how it went. */
@@ -77,7 +77,8 @@ function activityText(first: string, a: Activity, lead: string) {
   const p = activityParts(first, a)
   // Every concept in the note carries a rating, so the rating sentences already name them all.
   const summary = [
-    p.name && `${lead} "${p.name}".`,
+    // No quotes around the activity name: in a note to a parent they read as scare quotes.
+    p.name && sentence(`${lead} ${p.name}`),
     ...ratingSentences(first, rated(a.concepts)),
     ...p.comments.map((c) => commentSentence(first, c.concept, c.text)),
   ]
