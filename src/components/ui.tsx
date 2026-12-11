@@ -1,6 +1,6 @@
 import * as RDialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { useRef, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useRef, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ReactNode, type SelectHTMLAttributes } from 'react'
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'danger'
 
@@ -40,7 +40,7 @@ export function Select(p: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...p} className={`fill ${field} ${control} pr-8 ${p.className ?? ''}`} />
 }
 
-export function Textarea(p: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea(p: ComponentPropsWithRef<'textarea'>) {
   return <textarea {...p} className={`fill area ${field} resize-y leading-relaxed ${p.className ?? ''}`} />
 }
 

@@ -120,6 +120,14 @@ describe('StudentPage', () => {
     expect(screen.getByRole('region', { name: 'Concept ratings' })).toHaveAttribute('tabindex', '0')
   })
 
+  it('keys the grid with the same chips it uses, plus Not rated', () => {
+    setup('concepts')
+    const key = screen.getByRole('list', { name: 'Rating key' })
+    expect(within(key).getAllByRole('listitem').map((li) => li.textContent?.trim())).toEqual([
+      'Struggled', 'Needed support', 'Independent', 'Breezed through', 'Not rated',
+    ])
+  })
+
   it('shows an unrated concept as Not rated, not as a rating', () => {
     localStorage.setItem(
       'lesson-notes:v1',

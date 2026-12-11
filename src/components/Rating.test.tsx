@@ -33,6 +33,29 @@ describe('RatingPicker', () => {
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
     expect(screen.getByRole('radio', { name: /Breezed/ })).toBeChecked()
   })
+
+  it('shows the 1–4 tip on the first keyboard focus only', async () => {
+    localStorage.removeItem('lesson-notes:rating-tip')
+    render(
+      <>
+        <Harness />
+        <button>after</button>
+      </>,
+    )
+    await userEvent.tab()
+    expect(screen.getByRole('radiogroup')).toHaveAccessibleDescription('Tip: press 1–4 to rate')
+    await userEvent.tab()
+    expect(screen.queryByText(/Tip: press/)).not.toBeInTheDocument()
+    await userEvent.tab({ shift: true })
+    expect(screen.queryByText(/Tip: press/)).not.toBeInTheDocument()
+  })
+
+  it('shows no tip when a rating is clicked', async () => {
+    localStorage.removeItem('lesson-notes:rating-tip')
+    render(<Harness />)
+    await userEvent.click(screen.getByRole('radio', { name: /Struggled/ }))
+    expect(screen.queryByText(/Tip: press/)).not.toBeInTheDocument()
+  })
 })
 
 describe('RatingChip', () => {

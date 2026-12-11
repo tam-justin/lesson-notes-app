@@ -11,6 +11,7 @@ export function ActivitySection({
   namePlaceholder,
   detailsLabel,
   detailsPlaceholder,
+  lastWeek,
 }: {
   id: string
   title: string
@@ -19,14 +20,21 @@ export function ActivitySection({
   namePlaceholder: string
   detailsLabel: string
   detailsPlaceholder: string
+  /** Concept names from this section of the previous lesson. */
+  lastWeek?: string[]
 }) {
   return (
     <section aria-labelledby={id} className="space-y-4 rounded-lg border border-line bg-surface p-5">
       <h2 id={id} className="text-xl font-semibold">{title}</h2>
       <Field label="Activity">
-        <Input value={activity.name} placeholder={namePlaceholder} onChange={(e) => onChange({ ...activity, name: e.target.value })} />
+        <Input id={`${id}-name`} value={activity.name} placeholder={namePlaceholder} onChange={(e) => onChange({ ...activity, name: e.target.value })} />
       </Field>
-      <ConceptEditor section={title} concepts={activity.concepts} onChange={(concepts) => onChange({ ...activity, concepts })} />
+      <ConceptEditor
+        section={title}
+        concepts={activity.concepts}
+        lastWeek={lastWeek}
+        onChange={(concepts) => onChange({ ...activity, concepts })}
+      />
       <Field label={detailsLabel}>
         <Textarea value={activity.details} placeholder={detailsPlaceholder} onChange={(e) => onChange({ ...activity, details: e.target.value })} />
       </Field>

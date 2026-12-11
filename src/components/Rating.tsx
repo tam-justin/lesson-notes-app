@@ -1,7 +1,31 @@
-import { useRef } from 'react'
+import { useId, useRef, useState } from 'react'
 import { RATING_LABELS, type Rating } from '../types'
 
 const LEVELS: Rating[] = [1, 2, 3, 4]
+
+const TIP_KEY = 'lesson-notes:rating-tip'
+const tipSeen = () => {
+  try {
+    return localStorage.getItem(TIP_KEY) === 'seen'
+  } catch {
+    return true
+  }
+}
+const markTipSeen = () => {
+  try {
+    localStorage.setItem(TIP_KEY, 'seen')
+  } catch {
+    /* storage unavailable */
+  }
+}
+/** Keyboard focus only: a tap or click on a rating does not need a keyboard hint. */
+const focusVisible = (el: EventTarget) => {
+  try {
+    return el instanceof Element && el.matches(':focus-visible')
+  } catch {
+    return false
+  }
+}
 
 /** A ring that fills with the rating. Unrated is the empty ring. */
 export function Glyph({ rating, size = 14 }: { rating?: Rating; size?: number }) {
@@ -63,51 +87,69 @@ export function RatingPicker({
   label: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const tipId = useId()
+  const [tip, setTip] = useState(false)
   const move = (to: number) => {
     const next = (((to - 1 + 4) % 4) + 1) as Rating
     onChange(next)
     ref.current?.querySelectorAll<HTMLButtonElement>('[role=radio]')[next - 1]?.focus()
   }
   return (
-    <div
-      ref={ref}
-      role="radiogroup"
-      aria-label={label}
-      className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-1.5"
-      onKeyDown={(e) => {
-        // From unrated, the arrows start at either end of the scale.
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-          e.preventDefault()
-          move(value ? value + 1 : 1)
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-          e.preventDefault()
-          move(value ? value - 1 : 4)
-        } else if (/^[1-4]$/.test(e.key)) move(Number(e.key))
-      }}
-    >
-      {LEVELS.map((r) => {
-        const on = r === value
-        return (
-          <button
-            key={r}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            // With nothing checked, the first option takes the group's tab stop.
-            tabIndex={on || (!value && r === 1) ? 0 : -1}
-            onClick={() => onChange(r)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium transition-transform duration-200 md:min-h-8"
-            style={{
-              ...(on
-                ? { ...chipStyle(r), boxShadow: `0 0 0 2px var(--r${r}-glyph)`, transform: 'scale(1.02)' }
-                : { background: 'transparent', color: 'var(--fg-muted)', borderColor: 'var(--border)' }),
-            }}
-          >
-            <Glyph rating={r} />
-            {RATING_LABELS[r]}
-          </button>
-        )
-      })}
+    <div>
+      <div
+        ref={ref}
+        role="radiogroup"
+        aria-label={label}
+        aria-describedby={tip ? tipId : undefined}
+        className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-1.5"
+        // The shortcut hint shows the first time a rating group gets keyboard focus, and never again once it is left.
+        onFocus={(e) => !tip && !tipSeen() && focusVisible(e.target) && setTip(true)}
+        onBlur={(e) => {
+          if (!tip || ref.current?.contains(e.relatedTarget as Node | null)) return
+          setTip(false)
+          markTipSeen()
+        }}
+        onKeyDown={(e) => {
+          // From unrated, the arrows start at either end of the scale.
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault()
+            move(value ? value + 1 : 1)
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            move(value ? value - 1 : 4)
+          } else if (/^[1-4]$/.test(e.key)) move(Number(e.key))
+        }}
+      >
+        {LEVELS.map((r) => {
+          const on = r === value
+          return (
+            <button
+              key={r}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              // With nothing checked, the first option takes the group's tab stop.
+              tabIndex={on || (!value && r === 1) ? 0 : -1}
+              onClick={() => onChange(r)}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium transition-transform duration-200 md:min-h-8"
+              style={{
+                ...(on
+                  ? { ...chipStyle(r), boxShadow: `0 0 0 2px var(--r${r}-glyph)`, transform: 'scale(1.02)' }
+                  : { background: 'transparent', color: 'var(--fg-muted)', borderColor: 'var(--border)' }),
+              }}
+            >
+              <Glyph rating={r} />
+              {RATING_LABELS[r]}
+            </button>
+          )
+        })}
+      </div>
+      {/* Keyboard-only and shown once, so it appears instantly rather than animating in. */}
+      {tip && (
+        <p id={tipId} className="mt-1 text-xs text-muted">
+          Tip: press <kbd className="font-sans font-semibold">1</kbd>–<kbd className="font-sans font-semibold">4</kbd> to rate
+        </p>
+      )}
     </div>
   )
 }

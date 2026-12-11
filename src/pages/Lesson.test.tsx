@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { migrate } from '../lib/migrate'
@@ -76,8 +76,25 @@ describe('LessonPage', () => {
     expect(summary.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('shows date, project and a quiet Saved on one line, with the controls behind Edit', async () => {
+    renderLesson()
+    expect(screen.queryByLabelText('Project')).not.toBeInTheDocument()
+    expect(screen.getByText('Maze (Scratch)')).toBeInTheDocument()
+    expect(screen.getByText('Saved')).toHaveAttribute('title', expect.stringMatching(/^Saved at /))
+    expect(screen.queryByText(/stored on this device/i)).not.toBeInTheDocument()
+
+    const edit = screen.getByRole('button', { name: 'Edit date and project' })
+    expect(edit).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(edit)
+    expect(screen.getByRole('button', { name: 'Done editing date and project' })).toHaveAttribute('aria-expanded', 'true')
+    // Each control is named by its visible label alone.
+    expect(screen.getByRole('combobox', { name: 'Project' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Date')).toHaveValue('2026-10-02')
+  })
+
   it('lets you pick between the student’s projects', async () => {
     renderLesson()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit date and project' }))
     const select = screen.getByLabelText('Project') as HTMLSelectElement
     expect(select.value).toBe('p1')
     await userEvent.selectOptions(select, 'p2')
@@ -88,6 +105,7 @@ describe('LessonPage', () => {
 
   it('adds a new project from the lesson and selects it', async () => {
     renderLesson()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit date and project' }))
     await userEvent.selectOptions(screen.getByLabelText('Project'), '__new')
     await userEvent.type(screen.getByLabelText('Project name'), 'Platformer')
     await userEvent.click(screen.getByRole('button', { name: 'Add project' }))
@@ -107,6 +125,41 @@ describe('LessonPage', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete lesson' }))
     await flushSave()
     expect(JSON.parse(localStorage.getItem('lesson-notes:v1')!).lessons).toHaveLength(0)
+  })
+
+  describe('with an earlier lesson', () => {
+    beforeEach(() => {
+      const stored = JSON.parse(localStorage.getItem('lesson-notes:v1')!)
+      stored.lessons.push({
+        ...stored.lessons[0],
+        id: 'l0', date: '2026-09-25',
+        warmup: { name: 'Quiz', concepts: [{ id: 'c1', name: 'variables', rating: 3, comment: '' }], details: '' },
+        main: { name: 'Maze', concepts: [{ id: 'c2', name: 'loops', rating: 2, comment: '' }], details: '' },
+        nextPlan: 'add a second level',
+      })
+      localStorage.setItem('lesson-notes:v1', JSON.stringify(stored))
+    })
+
+    it('fills the main activity from last plan, then hides the button', async () => {
+      renderLesson()
+      expect(screen.getByText(/add a second level/)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Use as main activity' }))
+      const main = screen.getByRole('region', { name: 'Main activity' })
+      const name = within(main).getByLabelText('Activity')
+      expect(name).toHaveValue('Add a second level')
+      await waitFor(() => expect(name).toHaveFocus())
+      expect(screen.queryByRole('button', { name: 'Use as main activity' })).not.toBeInTheDocument()
+    })
+
+    it('offers each section last week’s concepts, added unrated', async () => {
+      renderLesson()
+      const main = screen.getByRole('region', { name: 'Main activity' })
+      expect(within(main).queryByRole('button', { name: 'Add variables' })).not.toBeInTheDocument()
+      await userEvent.click(within(main).getByRole('button', { name: 'Add loops' }))
+      expect(within(main).getByText('Not rated yet')).toBeInTheDocument()
+      const warmup = screen.getByRole('region', { name: 'Warmup' })
+      expect(within(warmup).getByRole('button', { name: 'Add variables' })).toBeInTheDocument()
+    })
   })
 
   it('sets the browser title to the student, lesson date and tab', () => {

@@ -12,7 +12,7 @@ Data is stored per browser and per address, so notes entered on one URL do not a
 ## What it does
 
 - **Students and projects**: one profile per student, with any number of projects (name and language). Each lesson picks the project it belongs to, defaulting to the one used last. Projects can be marked finished.
-- **Lesson workspace**: a *Lesson* tab (Warmup, Main activity, Plan for next week) and a *Note* tab. Each activity has concepts, and each concept gets a rating: *Struggled, Needed support, Independent, Breezed through*.
+- **Lesson workspace**: a *Lesson* tab (Warmup, Main activity, Plan for next week) and a *Note* tab. Each activity has concepts, and each concept gets a rating: *Struggled, Needed support, Independent, Breezed through* (keys 1–4 work too). New concepts start unrated and join the note once rated; last week's concepts can be added again with one tap, and last week's plan can become the main activity. A concept can carry an optional detail.
 - **Private notes**: optional, shown on a separate hatched surface, and never included in the generated note.
 - **Live note**: the parent-facing note is always generated from the lesson in a formal "we" voice, and a live summary sits beside the lesson form. There is no separate "generate" step. If you edit a section by hand, your text is kept; if the lesson changes afterward, that section shows a notice with *Use updated draft* or *Keep mine*.
 - **Polish with AI**: an optional button that rewrites each section with a small model running entirely in your browser ([WebLLM](https://github.com/mlc-ai/web-llm), Qwen3 8B, Llama 3.1 8B, or a smaller model for low-memory machines). **Copy note** copies rich text (or **Copy as plain text**) and marks the note as written, with an Undo.

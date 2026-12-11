@@ -223,9 +223,13 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
             </tbody>
           </table>
           </div>
-          <p className="border-t border-line px-4 py-2 text-xs text-muted">
-            {([1, 2, 3, 4] as Rating[]).map((r) => RATING_LABELS[r]).join(' → ')}
-          </p>
+          {/* The same chips as the grid, so the legend reads as a key rather than a sentence. */}
+          <ul aria-label="Rating key" className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2 sm:px-4">
+            {([1, 2, 3, 4] as Rating[]).map((r) => (
+              <li key={r}><RatingChip rating={r} /></li>
+            ))}
+            <li className="inline-flex items-center gap-1.5 text-xs text-muted"><Glyph /> Not rated</li>
+          </ul>
         </div>
       )}
 

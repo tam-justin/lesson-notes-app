@@ -10,14 +10,20 @@ export function ConceptEditor({
   concepts,
   onChange,
   section,
+  lastWeek = [],
 }: {
   concepts: ConceptEntry[]
   onChange: (c: ConceptEntry[]) => void
   /** The activity these concepts belong to, so each concept box has its own name ("Warmup concepts"). */
   section: string
+  /** Concept names from the same section of the previous lesson, offered as one-tap chips. */
+  lastWeek?: string[]
 }) {
   const { data } = useStore()
   const [name, setName] = useState('')
+  // Concepts whose detail box was opened with "Add detail"; a box with text in it is always open.
+  const [detailOpen, setDetailOpen] = useState<Set<string>>(new Set())
+  const detailRefs = useRef(new Map<string, HTMLTextAreaElement>())
   // The last concept removed, so it can be put back where it was.
   const [removed, setRemoved] = useState<{ entry: ConceptEntry; index: number } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -28,13 +34,27 @@ export function ConceptEditor({
     ...new Set(data.lessons.flatMap((l) => [...l.warmup.concepts, ...l.main.concepts].map((c) => c.name))),
   ]
 
-  const add = () => {
-    const n = name.trim()
+  const add = (n = name.trim()) => {
     if (!n) return
     // New concepts start unrated: a default rating would put a judgement in the note that nobody made.
     onChange([...concepts, { id: uid(), name: n, comment: '' }])
     setName('')
     setRemoved(null)
+  }
+  const have = new Set(concepts.map((c) => c.name.trim().toLowerCase()))
+  const repeat = [...new Set(lastWeek)].filter((n) => !have.has(n.trim().toLowerCase()))
+
+  const openDetail = (id: string) => {
+    setDetailOpen((s) => new Set(s).add(id))
+    requestAnimationFrame(() => detailRefs.current.get(id)?.focus())
+  }
+  const closeEmptyDetail = (c: ConceptEntry) => {
+    if (c.comment.trim()) return
+    setDetailOpen((s) => {
+      const next = new Set(s)
+      next.delete(c.id)
+      return next
+    })
   }
   const patch = (id: string, p: Partial<ConceptEntry>) =>
     onChange(concepts.map((c) => (c.id === id ? { ...c, ...p } : c)))
@@ -76,10 +96,27 @@ export function ConceptEditor({
             <option key={k} value={k} />
           ))}
         </datalist>
-        <Button onClick={add} aria-label="Add concept">
+        <Button onClick={() => add()} aria-label="Add concept">
           <Plus size={16} /> Add
         </Button>
       </div>
+      {repeat.length > 0 && (
+        <div role="group" aria-label={`Repeat last week’s ${section.toLowerCase()} concepts`} className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="mr-0.5 text-xs text-muted" aria-hidden>Last week:</span>
+          {repeat.map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-label={`Add ${n}`}
+              onClick={() => add(n)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-sm border border-line px-2 text-xs font-medium text-muted transition-[color,background-color,border-color] duration-100 hover:border-line-strong hover:text-fg md:min-h-8"
+            >
+              <Plus size={12} aria-hidden />
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       {/* Always mounted, so screen readers hear the message when it appears. */}
       <div role="status" className="empty:hidden">
         {removed && (
@@ -115,16 +152,32 @@ export function ConceptEditor({
                 </button>
               </div>
               <RatingPicker label={`How ${c.name} went`} value={c.rating} onChange={(rating) => patch(c.id, { rating })} />
-              {/* A one-line box that grows with its text, so a long detail wraps instead of being cut off. */}
-              <Textarea
-                rows={1}
-                className="field-sizing-content mt-2 min-h-11 resize-none md:min-h-10"
-                value={c.comment}
-                placeholder="Optional detail"
-                aria-label={`Detail for ${c.name}`}
-                onChange={(e) => patch(c.id, { comment: e.target.value })}
-                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-              />
+              {c.comment || detailOpen.has(c.id) ? (
+                // A one-line box that grows with its text, so a long detail wraps instead of being cut off.
+                <Textarea
+                  ref={(el) => {
+                    if (el) detailRefs.current.set(c.id, el)
+                    else detailRefs.current.delete(c.id)
+                  }}
+                  rows={1}
+                  className="enter field-sizing-content mt-2 min-h-11 resize-none md:min-h-10"
+                  value={c.comment}
+                  placeholder="Optional detail"
+                  aria-label={`Detail for ${c.name}`}
+                  onChange={(e) => patch(c.id, { comment: e.target.value })}
+                  onBlur={() => closeEmptyDetail(c)}
+                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                />
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Add detail for ${c.name}`}
+                  onClick={() => openDetail(c.id)}
+                  className="mt-1 inline-flex min-h-11 items-center gap-1 rounded-sm text-sm font-medium text-muted hover:text-fg md:min-h-8"
+                >
+                  <Plus size={14} aria-hidden /> Add detail
+                </button>
+              )}
             </li>
           ))}
         </ul>
