@@ -5,7 +5,7 @@ import {
   setModelId, setReviewEnabled, webgpuAvailable,
 } from '../lib/llm'
 import {
-  blankSections, requiredTerms, resolveNote, sectionFacts, toHtml, toPlain, type ResolvedSection,
+  blankSections, requiredTerms, resolveNote, sectionFacts, toHtml, toPlain, unratedCount, type ResolvedSection,
 } from '../lib/note'
 import type { Lesson, NoteEdit, Student } from '../types'
 import { Button, ConfirmDialog, Select, Textarea } from './ui'
@@ -60,6 +60,13 @@ export function NotePanel({
   const blanks = blankSections(note)
   // With every section blank there is nothing to polish (a multi-GB model download), copy, or mark as written.
   const empty = blanks.length === note.length
+  const unrated = unratedCount(lesson)
+  const rate = unrated ? `Rate ${unrated} ${unrated === 1 ? 'concept' : 'concepts'} to add ${unrated === 1 ? 'it' : 'them'} to the note.` : ''
+  const draftStatus = empty
+    ? `Nothing to copy yet. Fill in the lesson first, or type in the sections below.${rate && ` ${rate}`}`
+    : blanks.length
+      ? `Still blank: ${blanks.join(', ')}.${rate && ` ${rate}`} You can still copy the note.`
+      : rate
 
   const setEdits = (noteEdits: Lesson['noteEdits']) => onChange({ noteEdits })
 
@@ -128,10 +135,11 @@ export function NotePanel({
         }
       }
       setKept(rejected)
-    } catch (e) {
+    } catch {
       setProgress(null)
-      const low = modelId === LOW_MEMORY_MODEL ? '' : ' If it ran out of memory, close other tabs or switch to the low-memory model.'
-      setError(`The AI model could not run (${e instanceof Error ? e.message : 'unknown error'}). Your draft is unchanged.${low}`)
+      // The usual cause is running out of GPU memory, and the fix is the same either way.
+      const smaller = modelId === LOW_MEMORY_MODEL ? '' : ', or choose the low-memory model'
+      setError(`The AI model couldn't run on this device. Your draft is unchanged. Close other tabs and try again${smaller}.`)
     } finally {
       setBusy(false)
     }
@@ -143,17 +151,8 @@ export function NotePanel({
         <p className="flex items-center gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm text-muted">
           <Lock size={14} aria-hidden /> Private notes are not included. This draft updates as you fill in the lesson.
         </p>
-        {empty ? (
-          <p role="status" className="rounded-md border border-hilite bg-hilite-soft px-3 py-2 text-sm">
-            Nothing to copy yet. Fill in the lesson first, or type in the sections below.
-          </p>
-        ) : (
-          blanks.length > 0 && (
-            <p role="status" className="rounded-md border border-hilite bg-hilite-soft px-3 py-2 text-sm">
-              Still blank: {blanks.join(', ')}. You can still copy the note.
-            </p>
-          )
-        )}
+        {/* One always-mounted status, so changes to it are announced. */}
+        <p role="status" className="rounded-md border border-hilite bg-hilite-soft px-3 py-2 text-sm empty:hidden">{draftStatus}</p>
       </div>
 
       {note.map((s, i) => (
@@ -167,7 +166,7 @@ export function NotePanel({
             )}
           </div>
           {s.stale && (
-            <div role="status" className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-hilite bg-hilite-soft px-3 py-2 text-sm">
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-hilite bg-hilite-soft px-3 py-2 text-sm">
               <span className="basis-full flex-1 sm:basis-0">The lesson changed since you edited this section.</span>
               <Button onClick={() => reset(s)} disabled={busy}>Use updated draft</Button>
               <Button variant="ghost" onClick={() => keepMine(s)} disabled={busy}>Keep mine</Button>
@@ -194,14 +193,16 @@ export function NotePanel({
         </div>
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {kept.length > 0 && (
-        <p role="status" className="rounded-md border border-hilite bg-hilite-soft px-3 py-2 text-sm">
-          The AI's version of {kept.map((k) => k.heading).join(', ')} did not pass the checks, so {kept.length > 1 ? 'those sections' : 'that section'} kept your draft. Try again{modelId === LOW_MEMORY_MODEL ? ', or switch to a larger model if your device can run one' : ''}.
-          <span className="mt-1 block text-xs text-muted">
-            {kept.map((k) => `${k.heading}: ${k.reason}`).join(' · ')}
-          </span>
-        </p>
-      )}
+      <div role="status" className="empty:hidden">
+        {kept.length > 0 && (
+          <p className="rounded-md border border-hilite bg-hilite-soft px-3 py-2 text-sm">
+            The AI's version of {kept.map((k) => k.heading).join(', ')} did not pass the checks, so {kept.length > 1 ? 'those sections' : 'that section'} kept your draft. Your draft is unchanged: copy it as it is, or polish again{modelId === LOW_MEMORY_MODEL ? ' with a larger model if your device can run one' : ''}.
+            <span className="mt-1 block text-xs text-muted">
+              {kept.map((k) => `${k.heading}: ${k.reason}`).join(' · ')}
+            </span>
+          </p>
+        )}
+      </div>
       {!canPolish && (
         <p className="text-sm text-muted">AI polishing needs a browser with WebGPU (recent Chrome or Edge). You can still edit the draft and copy it.</p>
       )}

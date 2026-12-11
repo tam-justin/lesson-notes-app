@@ -14,11 +14,19 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
   return (
     <div className="min-h-dvh md:pl-16 lg:pl-60">
       {saved.error && (
-        <div role="alert" className="fixed inset-x-0 top-0 z-40 border-b border-danger bg-surface px-4 py-2 text-center text-sm text-danger md:pl-20 lg:pl-64">
+        // Sticky and in the flow, so it pushes the page down instead of covering the back link.
+        <div role="alert" className="sticky top-0 z-40 border-b border-danger bg-surface px-4 py-2 text-center text-sm text-danger">
           Couldn't save to this device. Storage may be full. Export a backup in Settings so nothing is lost.
         </div>
       )}
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-on-ink">
+      {/* The hash is the route, so following #main would navigate. Move focus to the content instead. */}
+      <a
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault()
+          document.getElementById('main')?.focus()
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-on-ink">
         Skip to content
       </a>
       <nav
@@ -52,7 +60,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
           <span className="font-mono">Saved {clock(saved.at)}</span>
         </p>
       </nav>
-      <main id="main" className="mx-auto max-w-[1120px] px-4 pb-28 pt-6 sm:px-6 md:pb-12 lg:px-8 lg:pt-10">
+      <main id="main" tabIndex={-1} className="outline-none mx-auto max-w-[1120px] px-4 pb-28 pt-6 sm:px-6 md:pb-12 lg:px-8 lg:pt-10">
         {children}
       </main>
     </div>

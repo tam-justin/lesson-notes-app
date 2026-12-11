@@ -58,23 +58,27 @@ function commentSentence(first: string, concept: string, text: string) {
   return `Regarding ${concept}, ${keep ? text : text[0].toLowerCase() + text.slice(1)}${end}`
 }
 
+/** A concept joins the note once it is rated; until then the instructor has not said how it went. */
+const rated = (concepts: ConceptEntry[]) => concepts.filter((c) => c.rating)
+
 /** What an activity says, in one place: both the template note and the AI's facts are built from this. */
 function activityParts(first: string, a: Activity) {
+  const concepts = rated(a.concepts)
   return {
     name: a.name.trim(),
-    concepts: a.concepts.map((c) => c.name),
-    rating: ratingSentence(first, a.concepts),
-    comments: a.concepts.filter((c) => c.comment.trim()).map((c) => ({ concept: c.name, text: c.comment.trim() })),
+    concepts: concepts.map((c) => c.name),
+    rating: ratingSentence(first, concepts),
+    comments: concepts.filter((c) => c.comment.trim()).map((c) => ({ concept: c.name, text: c.comment.trim() })),
     details: a.details.trim(),
   }
 }
 
 function activityText(first: string, a: Activity, lead: string) {
   const p = activityParts(first, a)
-  // Every concept carries a rating, so the rating sentences already name them all.
+  // Every concept in the note carries a rating, so the rating sentences already name them all.
   const summary = [
     p.name && `${lead} "${p.name}".`,
-    ...ratingSentences(first, a.concepts),
+    ...ratingSentences(first, rated(a.concepts)),
     ...p.comments.map((c) => commentSentence(first, c.concept, c.text)),
   ]
     .filter(Boolean)
@@ -99,10 +103,14 @@ export function sectionFacts(student: Pick<Student, 'firstName'>, lesson: Lesson
 
 /** Concept names that must appear in a polished version of the section. */
 export function requiredTerms(lesson: Lesson, heading: string): string[] {
-  if (heading === 'Warmup') return lesson.warmup.concepts.map((c) => c.name)
-  if (heading === 'Main activity') return lesson.main.concepts.map((c) => c.name)
+  if (heading === 'Warmup') return rated(lesson.warmup.concepts).map((c) => c.name)
+  if (heading === 'Main activity') return rated(lesson.main.concepts).map((c) => c.name)
   return []
 }
+
+/** Concepts added to the lesson but not rated yet, so not in the note. */
+export const unratedCount = (lesson: Lesson) =>
+  [...lesson.warmup.concepts, ...lesson.main.concepts].filter((c) => !c.rating).length
 
 export function templateNote(student: Pick<Student, 'firstName'>, lesson: Lesson): NoteSection[] {
   const first = student.firstName

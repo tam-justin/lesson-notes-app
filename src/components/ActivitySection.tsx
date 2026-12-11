@@ -26,7 +26,7 @@ export function ActivitySection({
       <Field label="Activity">
         <Input value={activity.name} placeholder={namePlaceholder} onChange={(e) => onChange({ ...activity, name: e.target.value })} />
       </Field>
-      <ConceptEditor label="Concepts covered" concepts={activity.concepts} onChange={(concepts) => onChange({ ...activity, concepts })} />
+      <ConceptEditor section={title} concepts={activity.concepts} onChange={(concepts) => onChange({ ...activity, concepts })} />
       <Field label={detailsLabel}>
         <Textarea value={activity.details} placeholder={detailsPlaceholder} onChange={(e) => onChange({ ...activity, details: e.target.value })} />
       </Field>

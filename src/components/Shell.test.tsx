@@ -27,6 +27,15 @@ describe('Shell', () => {
     expect(screen.getByRole('link', { name: 'Students' })).not.toHaveAttribute('aria-current')
   })
 
+  it('skip link moves focus to the content without changing the route', async () => {
+    window.location.hash = '#/students'
+    setup()
+    const link = screen.getByRole('link', { name: 'Skip to content' })
+    await act(async () => link.click())
+    expect(window.location.hash).toBe('#/students')
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
   it('shows no warning while saving works', async () => {
     setup()
     await act(async () => screen.getByRole('button', { name: 'add' }).click())
@@ -42,5 +51,8 @@ describe('Shell', () => {
     await act(async () => screen.getByRole('button', { name: 'add' }).click())
     await flushSave()
     expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't save to this device/)
+    // In the flow, so it never covers the page's first controls.
+    expect(screen.getByRole('alert').className).toContain('sticky')
+    expect(screen.getByRole('alert').className).not.toContain('fixed')
   })
 })

@@ -63,6 +63,11 @@ describe('migrate: untrusted data cannot break rendering', () => {
     expect(out.lessons.map((l) => l.projectId)).toEqual(['p1', null, null])
   })
 
+  it('keeps a concept with no rating as unrated', () => {
+    const out = migrate({ version: 2, students: [{ id: 's1', firstName: 'A' }], lessons: [lesson({ main: { name: '', details: '', concepts: [{ id: 'c', name: 'loops', comment: '' }] } })] })
+    expect(out.lessons[0].main.concepts[0]).not.toHaveProperty('rating')
+  })
+
   it('repairs concepts: bad ratings default, nameless ones go, ids are filled', () => {
     const out = migrate(v2({
       lessons: [lesson({ warmup: { name: 'W', details: 'd', concepts: [{ name: 'loops', rating: 9 }, { name: '  ', rating: 2 }, { id: 'c', name: 'lists', rating: 1, comment: 'hard' }] } })],

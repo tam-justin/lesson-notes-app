@@ -49,13 +49,14 @@ describe('NotePanel', () => {
 
   it('warns about blank sections but still allows copying', () => {
     render(<Harness />)
-    expect(screen.getByRole('status')).toHaveTextContent('Still blank: Main activity, Plan for next week')
+    expect(screen.getByText(/Still blank/)).toHaveTextContent('Still blank: Main activity, Plan for next week')
+    expect(screen.getByText(/Still blank/)).toHaveAttribute('role', 'status')
     expect(screen.getByRole('button', { name: /Plain text/ })).toBeEnabled()
   })
 
   it('disables polish, copy and mark-as-written while the whole note is empty, and enables them once there is text', async () => {
     render(<Harness initial={makeLesson()} />)
-    expect(screen.getByRole('status')).toHaveTextContent('Nothing to copy yet')
+    expect(screen.getByText(/Nothing to copy yet/)).toHaveAttribute('role', 'status')
     for (const name of [/Rich text/, /Plain text/, /Polish with AI/]) {
       expect(screen.getByRole('button', { name })).toBeDisabled()
     }
@@ -64,7 +65,27 @@ describe('NotePanel', () => {
     await userEvent.type(box('Plan for next week'), 'Start levels.')
     expect(screen.getByRole('button', { name: /Plain text/ })).toBeEnabled()
     expect(screen.getByRole('checkbox', { name: /Mark note as written/ })).toBeEnabled()
-    expect(screen.getByRole('status')).toHaveTextContent('Still blank: Warmup, Main activity')
+    expect(screen.getByText(/Still blank/)).toHaveTextContent('Still blank: Warmup, Main activity')
+  })
+
+  it('leaves unrated concepts out of the draft and asks for their rating', () => {
+    render(<Harness initial={makeLesson({ warmup: { name: 'Maze', concepts: [concept('loops', 3), { id: 'v', name: 'variables', comment: 'kept mixing names' }], details: '' } })} />)
+    expect(box('Warmup').value).toContain('loops')
+    expect(box('Warmup').value).not.toContain('variables')
+    expect(screen.getByText(/Still blank/)).toHaveTextContent('Rate 1 concept to add it to the note.')
+  })
+
+  it('tells you the draft is unchanged and what to try when the model cannot run', async () => {
+    Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: async () => null }, configurable: true })
+    const { loadEngine } = await import('../lib/llm')
+    vi.mocked(loadEngine).mockRejectedValueOnce(new Error('Device lost: out of memory'))
+    localStorage.setItem('lesson-notes:model', 'Qwen3-8B-q4f16_1-MLC')
+    render(<Harness />)
+    await userEvent.click(screen.getByRole('button', { name: /Polish with AI/ }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Your draft is unchanged. Close other tabs and try again, or choose the low-memory model.')
+    expect(alert).not.toHaveTextContent('Device lost')
+    Reflect.deleteProperty(navigator, 'gpu')
   })
 
   it('copies the edited text as plain text', async () => {

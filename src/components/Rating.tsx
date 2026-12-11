@@ -3,9 +3,16 @@ import { RATING_LABELS, type Rating } from '../types'
 
 const LEVELS: Rating[] = [1, 2, 3, 4]
 
-export function Glyph({ rating, size = 14 }: { rating: Rating; size?: number }) {
+/** A ring that fills with the rating. Unrated is the empty ring. */
+export function Glyph({ rating, size = 14 }: { rating?: Rating; size?: number }) {
   const c = 7
   const r = 5.6
+  if (!rating)
+    return (
+      <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden style={{ color: 'var(--fg-muted)' }}>
+        <circle cx={c} cy={c} r={r} fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.2 2" />
+      </svg>
+    )
   const a = (2 * Math.PI * rating) / 4
   const x = c + r * Math.sin(a)
   const y = c - r * Math.cos(a)
@@ -50,7 +57,8 @@ export function RatingPicker({
   onChange,
   label,
 }: {
-  value: Rating
+  /** Undefined while the concept is not rated yet: no option is checked. */
+  value?: Rating
   onChange: (r: Rating) => void
   label: string
 }) {
@@ -67,12 +75,13 @@ export function RatingPicker({
       aria-label={label}
       className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-1.5"
       onKeyDown={(e) => {
+        // From unrated, the arrows start at either end of the scale.
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
           e.preventDefault()
-          move(value + 1)
+          move(value ? value + 1 : 1)
         } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
           e.preventDefault()
-          move(value - 1)
+          move(value ? value - 1 : 4)
         } else if (/^[1-4]$/.test(e.key)) move(Number(e.key))
       }}
     >
@@ -84,7 +93,8 @@ export function RatingPicker({
             type="button"
             role="radio"
             aria-checked={on}
-            tabIndex={on ? 0 : -1}
+            // With nothing checked, the first option takes the group's tab stop.
+            tabIndex={on || (!value && r === 1) ? 0 : -1}
             onClick={() => onChange(r)}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium transition-transform duration-200 md:min-h-8"
             style={{

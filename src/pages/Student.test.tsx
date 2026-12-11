@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { migrate } from '../lib/migrate'
 import { StoreProvider } from '../store'
-import { StudentPage } from './Student'
+import { flushSave } from '../test/helpers'
+import { StudentPage, type StudentTab } from './Student'
 
 const concept = (name: string, rating: number) => ({ id: name, name, rating, comment: '' })
 const lesson = (id: string, projectId: string | null, date: string, main: string) => ({
@@ -30,12 +31,12 @@ function seed(projects: object[] = [
   )
 }
 
-const setup = () =>
-  render(
-    <StoreProvider>
-      <StudentPage id="s1" />
-    </StoreProvider>,
-  )
+const page = (tab?: StudentTab) => (
+  <StoreProvider>
+    <StudentPage id="s1" tab={tab} />
+  </StoreProvider>
+)
+const setup = (tab?: StudentTab) => render(page(tab))
 
 beforeEach(() => seed())
 
@@ -55,40 +56,53 @@ describe('StudentPage', () => {
     expect(screen.queryByText('Quiz screen')).not.toBeInTheDocument()
   })
 
-  it('keeps the filter in the layout but invisible on the Projects tab, so the tab row does not jump', async () => {
-    setup()
+  it('keeps the filter in the layout but invisible on the Projects tab, so the tab row does not jump', () => {
+    const { rerender } = setup()
     const filter = screen.getByLabelText('Filter by project')
     expect(filter.className).not.toContain('invisible')
-    await userEvent.click(screen.getByRole('button', { name: 'projects' }))
+    rerender(page('projects'))
     expect(screen.getByLabelText('Filter by project', { selector: 'select' }).className).toContain('invisible')
   })
 
-  it('marks the current tab and shows the projects with their state', async () => {
+  it('links each view to its own address', () => {
     setup()
-    expect(screen.getByRole('button', { name: 'timeline' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(screen.getByRole('button', { name: 'projects' }))
-    expect(screen.getByRole('button', { name: 'projects' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Timeline' })).toHaveAttribute('href', '#/students/s1')
+    expect(screen.getByRole('link', { name: 'Concepts' })).toHaveAttribute('href', '#/students/s1/concepts')
+    expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '#/students/s1/projects')
+  })
+
+  it('keeps the project filter when switching views', async () => {
+    const { rerender } = setup()
+    await userEvent.selectOptions(screen.getByLabelText('Filter by project'), 'p1')
+    rerender(page('concepts'))
+    expect(screen.getByLabelText('Filter by project')).toHaveValue('p1')
+  })
+
+  it('marks the current tab and shows the projects with their state', () => {
+    const { rerender } = setup()
+    expect(screen.getByRole('link', { name: 'Timeline' })).toHaveAttribute('aria-current', 'page')
+    rerender(page('projects'))
+    expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Timeline' })).not.toHaveAttribute('aria-current')
     expect(screen.getByText(/Python · 1 lesson · In progress/)).toBeInTheDocument()
     expect(screen.getByText(/Python · 1 lesson · Finished/)).toBeInTheDocument()
   })
 
   it('finishes and reopens a project', async () => {
-    setup()
-    await userEvent.click(screen.getByRole('button', { name: 'projects' }))
+    setup('projects')
     await userEvent.click(screen.getByRole('button', { name: 'Mark finished' }))
     expect(screen.queryByRole('button', { name: 'Mark finished' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Reopen' })).toHaveLength(2)
   })
 
   it('asks before deleting a project, and keeps its lessons', async () => {
-    setup()
-    await userEvent.click(screen.getByRole('button', { name: 'projects' }))
+    const { rerender } = setup('projects')
     await userEvent.click(screen.getByRole('button', { name: 'Delete Quiz App' }))
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('Its lessons are kept')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete project' }))
     expect(screen.queryByText('Quiz App')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'timeline' }))
+    rerender(page('timeline'))
     expect(screen.getByText('Quiz screen')).toBeInTheDocument()
   })
 
@@ -99,11 +113,40 @@ describe('StudentPage', () => {
     expect(screen.queryByLabelText('Filter by project')).not.toBeInTheDocument()
   })
 
-  it('shows the concept grid with one labelled cell per rating', async () => {
-    setup()
-    await userEvent.click(screen.getByRole('button', { name: 'concepts' }))
+  it('shows the concept grid with one labelled cell per rating, in a focusable scroll region', () => {
+    setup('concepts')
     expect(screen.getByRole('rowheader', { name: 'loops' })).toBeInTheDocument()
     expect(screen.getAllByRole('img', { name: 'Independent' })).toHaveLength(2)
+    expect(screen.getByRole('region', { name: 'Concept ratings' })).toHaveAttribute('tabindex', '0')
+  })
+
+  it('shows an unrated concept as Not rated, not as a rating', () => {
+    localStorage.setItem(
+      'lesson-notes:v1',
+      JSON.stringify(
+        migrate({
+          version: 2,
+          students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }],
+          lessons: [{ ...lesson('l1', null, '2026-10-01', 'Board game'), main: { name: 'Board game', concepts: [{ id: 'c', name: 'loops', comment: '' }], details: '' } }],
+        }),
+      ),
+    )
+    const { rerender } = setup('concepts')
+    expect(screen.getByRole('img', { name: 'Not rated' })).toBeInTheDocument()
+    rerender(page('timeline'))
+    expect(screen.getByText(': Not rated')).toBeInTheDocument()
+  })
+
+  it('keeps Delete out of the page actions: it lives in the Edit dialog and asks first', async () => {
+    setup()
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Edit/ }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete student' }))
+    const confirm = screen.getByRole('dialog')
+    expect(confirm).toHaveTextContent('Delete Riley?')
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Delete student' }))
+    await flushSave()
+    expect(JSON.parse(localStorage.getItem('lesson-notes:v1')!).students).toHaveLength(0)
   })
 
   it('sets the page title to the student name', () => {

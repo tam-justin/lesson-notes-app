@@ -1,6 +1,6 @@
 import * as RDialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useRef, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'danger'
 
@@ -24,14 +24,15 @@ export function Button({
   )
 }
 
+// line-strong keeps the field edge at 3:1 against both surfaces, so an empty field is still findable.
 const field =
-  'rounded-md border border-line bg-surface-2 px-3 py-2 text-base placeholder:text-muted focus:bg-surface md:text-[15px]'
+  'rounded-md border border-line-strong bg-surface-2 px-3 py-2 text-base placeholder:text-muted focus:bg-surface md:text-[15px]'
 
 // Every single-line control shares one height (44px on touch, 40px on desktop) so rows of them line up.
 const control = 'h-11 md:h-10'
 
 // "fill" (index.css) makes a control full width as a low-priority default, so any w-* class a caller passes wins.
-export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
+export function Input(p: ComponentPropsWithRef<'input'>) {
   return <input {...p} className={`fill ${field} ${control} ${p.className ?? ''}`} />
 }
 
@@ -169,7 +170,8 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-3xl font-bold">{title}</h1>
+        {/* tabIndex -1: focus lands here after a route change (lib/router.ts). */}
+        <h1 tabIndex={-1} className="text-3xl font-bold outline-none">{title}</h1>
         {sub && <p className="mt-1 text-muted">{sub}</p>}
       </div>
       {actions}

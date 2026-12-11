@@ -10,7 +10,8 @@ export const RATING_LABELS: Record<Rating, string> = {
 export interface ConceptEntry {
   id: string
   name: string
-  rating: Rating
+  /** Missing until the instructor rates it; an unrated concept stays out of the note. */
+  rating?: Rating
   comment: string
 }
 

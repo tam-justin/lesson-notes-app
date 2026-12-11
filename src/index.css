@@ -7,6 +7,7 @@
   --surface: #ffffff;
   --surface-2: #eef0ed;
   --border: #dce0db;
+  --border-strong: #7f8783;
   --fg: #1b2224;
   --fg-muted: #5a6568;
   --ink: #1b2a2f;
@@ -16,6 +17,7 @@
   --focus: #1f5fd6;
   --private-bg: #fbefe0;
   --private-fg: #7a4a12;
+  --private-muted: #8b5e2e;
   --private-border: #e5c9a0;
   --danger: #b3261e;
 
@@ -30,6 +32,7 @@
   --surface: #1a1e20;
   --surface-2: #22272a;
   --border: #2d3438;
+  --border-strong: #6f7a80;
   --fg: #e8ecea;
   --fg-muted: #9aa6a9;
   --ink: #e8ecea;
@@ -39,6 +42,7 @@
   --focus: #7fa8ff;
   --private-bg: #2b2218;
   --private-fg: #e6b877;
+  --private-muted: #b08c62;
   --private-border: #5a4326;
   --danger: #ff8a80;
 
@@ -57,6 +61,7 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
   --color-fg: var(--fg);
   --color-muted: var(--fg-muted);
   --color-ink: var(--ink);
@@ -66,6 +71,7 @@
   --color-focus: var(--focus);
   --color-private-bg: var(--private-bg);
   --color-private-fg: var(--private-fg);
+  --color-private-muted: var(--private-muted);
   --color-private-line: var(--private-border);
   --color-danger: var(--danger);
 
@@ -76,6 +82,10 @@
 
 html {
   color-scheme: light dark;
+}
+/* The phone nav is fixed to the bottom (3.5rem plus the home-indicator inset); keep focused fields clear of it. */
+@media (width < 48rem) {
+  html { scroll-padding-block-end: calc(3.5rem + env(safe-area-inset-bottom)); }
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
@@ -126,6 +136,16 @@ h1, h2, h3 {
   to { background: transparent; transform: none; opacity: 1; }
 }
 .jot-new { animation: flash 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* A small inline message (an undo offer) arriving: fades and settles 4px. A transition, not keyframes, so it retargets
+   if it is replaced mid-way. The reduced-motion rule below turns it off. */
+.enter {
+  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -49,7 +49,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
       </a>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Lesson with {student.firstName}</h1>
+          <h1 tabIndex={-1} className="text-3xl font-bold outline-none">Lesson with {student.firstName}</h1>
           <p className="mt-1 text-sm text-muted">
             {fmtDate(lesson.date)} · <span className="font-mono">Saved {clock(saved.at)} · stored on this device</span>
           </p>
@@ -115,7 +115,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                 detailsPlaceholder="Did they struggle or breeze through? Anything notable."
               />
               <ActivitySection
-                id="main"
+                id="main-activity"
                 title="Main activity"
                 activity={lesson.main}
                 onChange={(main) => patch({ main })}
@@ -134,11 +134,10 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                   value={lesson.privateNotes}
                   aria-labelledby="private"
                   placeholder="Behavior, handoff notes for another instructor, things to review (optional)"
-                  className="!border-private-line !bg-private-bg !text-private-fg placeholder:!text-private-fg focus-visible:!outline-private-fg"
+                  className="!border-private-line !bg-private-bg !text-private-fg placeholder:!text-private-muted focus-visible:!outline-private-fg"
                   onChange={(e) => patch({ privateNotes: e.target.value })}
                 />
               </section>
-              {deleteButton}
             </div>
             {/* On phones the jots come first (the in-lesson action) and the note summary last; from lg up both sit in a sticky rail. */}
             <aside aria-label="Quick capture and note" className="contents lg:sticky lg:top-6 lg:block lg:space-y-4 lg:self-start">
@@ -146,6 +145,8 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
               <NoteSummary student={student} lesson={lesson} />
             </aside>
           </div>
+          {/* After everything, including the note summary that follows the form on phones. */}
+          <div className="mt-6">{deleteButton}</div>
         </>
       )}
 

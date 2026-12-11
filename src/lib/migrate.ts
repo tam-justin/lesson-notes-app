@@ -19,9 +19,15 @@ function byId<T extends { id: string }>(items: T[]): T[] {
   return items.filter((i) => i.id && !seen.has(i.id) && !!seen.add(i.id))
 }
 
+// A missing rating means "not rated yet"; any other unknown value is damage and falls back to Independent.
+const rating = (v: unknown): Rating | undefined => (v === undefined || v === null ? undefined : isRating(v) ? v : 3)
+
 const concepts = (v: unknown): ConceptEntry[] =>
   records(v)
-    .map((c) => ({ id: str(c.id) || uid(), name: str(c.name), rating: isRating(c.rating) ? c.rating : (3 as Rating), comment: str(c.comment) }))
+    .map((c): ConceptEntry => {
+      const r = rating(c.rating)
+      return { id: str(c.id) || uid(), name: str(c.name), ...(r ? { rating: r } : {}), comment: str(c.comment) }
+    })
     .filter((c) => c.name.trim())
 
 const activity = (v: unknown): Activity => {
