@@ -25,8 +25,9 @@ export function Button({
 }
 
 // line-strong keeps the field edge at 3:1 against both surfaces, so an empty field is still findable.
-const field =
-  'rounded-md border border-line-strong bg-surface-2 px-3 py-2 text-base placeholder:text-muted focus:bg-surface md:text-[15px]'
+const fieldBase =
+  'rounded-md border border-line-strong bg-surface-2 pl-3 text-base placeholder:text-muted focus:bg-surface md:text-[15px]'
+const field = `${fieldBase} pr-3 py-2`
 
 // Every single-line control shares one height (44px on touch, 40px on desktop) so rows of them line up.
 const control = 'h-11 md:h-10'
@@ -37,7 +38,7 @@ export function Input(p: ComponentPropsWithRef<'input'>) {
 }
 
 export function Select(p: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={`fill ${field} ${control} pr-8 ${p.className ?? ''}`} />
+  return <select {...p} className={`fill select ${fieldBase} ${control} pr-10 ${p.className ?? ''}`} />
 }
 
 export function Textarea(p: ComponentPropsWithRef<'textarea'>) {
