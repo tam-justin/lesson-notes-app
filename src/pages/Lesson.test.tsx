@@ -36,7 +36,11 @@ const renderLesson = (view: 'capture' | 'note' = 'capture') =>
     </StoreProvider>,
   )
 
-beforeEach(seed)
+beforeEach(() => {
+  seed()
+  // The page lives at its own route; elsewhere, leaving an empty lesson discards it.
+  window.location.hash = '#/lessons/l1'
+})
 
 describe('LessonPage', () => {
   it('shows the parent note on the lesson page and updates it as main-activity concepts are added', async () => {

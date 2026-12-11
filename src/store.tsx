@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { today, uid } from './lib/ids'
 import { EMPTY, migrate } from './lib/migrate'
+import { isEmptyLesson } from './lib/lesson'
 import { defaultProjectId } from './lib/projects'
 import type { Activity, AppData, Lesson, Project, Student, Theme } from './types'
 
@@ -39,6 +40,8 @@ interface Store {
   createLesson: (studentId: string, projectId?: string | null) => string
   updateLesson: (id: string, patch: Partial<Lesson>) => void
   deleteLesson: (id: string) => void
+  /** Removes the lesson only if nothing was written in it (checked against the latest data). */
+  discardIfEmpty: (id: string) => void
   setTheme: (t: Theme) => void
   importData: (d: unknown) => void
   markBackup: () => void
@@ -186,6 +189,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, lessons: d.lessons.filter((l) => l.id !== id) }))
   }, [])
 
+  const discardIfEmpty = useCallback((id: string) => {
+    setData((d) => (d.lessons.some((l) => l.id === id && isEmptyLesson(l)) ? { ...d, lessons: d.lessons.filter((l) => l.id !== id) } : d))
+  }, [])
+
   const setTheme = useCallback((theme: Theme) => setData((d) => ({ ...d, theme })), [])
   const importData = useCallback((incoming: unknown) => setData(migrate(incoming)), [])
   const markBackup = useCallback(() => setData((d) => ({ ...d, lastBackup: Date.now() })), [])
@@ -193,11 +200,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       data, addStudent, updateStudent, deleteStudent, addProject, updateProject, deleteProject,
-      createLesson, updateLesson, deleteLesson, setTheme, importData, markBackup, saved,
+      createLesson, updateLesson, deleteLesson, discardIfEmpty, setTheme, importData, markBackup, saved,
     }),
     [
       data, addStudent, updateStudent, deleteStudent, addProject, updateProject, deleteProject,
-      createLesson, updateLesson, deleteLesson, setTheme, importData, markBackup, saved,
+      createLesson, updateLesson, deleteLesson, discardIfEmpty, setTheme, importData, markBackup, saved,
     ],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -20,7 +20,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
   usePageTitle(lesson && student ? `${student.firstName} · Lesson ${fmtDate(lesson.date)}${view === 'note' ? ' · Note' : ''}` : 'Lesson')
 
   if (!lesson || !student)
-    return <EmptyState title="Lesson not found" body="It may have been deleted." action={<Button onClick={() => navigate('/')}>Back to dashboard</Button>} />
+    return <EmptyState title="Lesson not found" body="It may have been deleted." action={<Button onClick={() => navigate('/')}>Back to Today</Button>} />
 
   const patch = (p: Partial<Lesson>) => updateLesson(id, p)
   const projects = data.projects.filter((p) => p.studentId === student.id && (p.status === 'active' || p.id === lesson.projectId))

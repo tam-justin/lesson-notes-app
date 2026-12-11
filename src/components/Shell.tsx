@@ -4,7 +4,7 @@ import { clock } from '../lib/format'
 import { useStore } from '../store'
 
 const NAV: { to: string; label: string; icon: LucideIcon; match: (p: string) => boolean }[] = [
-  { to: '/', label: 'Dashboard', icon: Home, match: (p) => p === '/' || p.startsWith('/lessons') },
+  { to: '/', label: 'Today', icon: Home, match: (p) => p === '/' || p.startsWith('/lessons') },
   { to: '/students', label: 'Students', icon: Users, match: (p) => p.startsWith('/students') },
   { to: '/settings', label: 'Settings', icon: Settings, match: (p) => p === '/settings' },
 ]

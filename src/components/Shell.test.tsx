@@ -23,7 +23,7 @@ afterEach(() => vi.restoreAllMocks())
 describe('Shell', () => {
   it('marks the current section in the navigation', () => {
     setup()
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Students' })).not.toHaveAttribute('aria-current')
   })
 
