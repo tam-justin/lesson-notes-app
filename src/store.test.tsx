@@ -56,6 +56,16 @@ describe('store', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
+  it('turns transitions off for the frame the theme changes in, then back on', async () => {
+    const { result } = setup()
+    act(() => result.current.setTheme('light'))
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))))
+    act(() => result.current.setTheme('dark'))
+    expect(document.documentElement.dataset.themeSwitching).toBe('')
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))))
+    expect(document.documentElement.dataset.themeSwitching).toBeUndefined()
+  })
+
   it('survives corrupt storage', () => {
     localStorage.setItem('lesson-notes:v1', '{not json')
     expect(setup().result.current.data.students).toEqual([])

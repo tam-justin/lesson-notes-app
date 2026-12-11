@@ -174,7 +174,7 @@ export function NotePanel({
       setProgress(null)
       // The usual cause is running out of GPU memory, and the fix is the same either way.
       const smaller = modelId === LOW_MEMORY_MODEL ? '' : ', or choose the smaller model in AI options'
-      setError(`The AI model couldn't run on this device. Your draft is unchanged. Close other tabs and try again${smaller}.`)
+      setError(`The AI model couldn’t run on this device. Your draft is unchanged. Close other tabs and try again${smaller}.`)
     } finally {
       setBusy(false)
     }
@@ -241,7 +241,8 @@ export function NotePanel({
         <div className="rounded-md border border-line p-3 text-sm">
           <p className="mb-2 font-semibold">Downloading the AI model ({progress.pct}%)</p>
           <div role="progressbar" aria-label="Model download" aria-valuenow={progress.pct} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full bg-ink transition-[width]" style={{ width: `${progress.pct}%` }} />
+            {/* scaleX, not width: the bar moves on the compositor instead of re-laying out every update. */}
+            <div className="h-full origin-left bg-ink transition-transform duration-200 ease-linear" style={{ transform: `scaleX(${progress.pct / 100})` }} />
           </div>
           <p className="mt-2 text-xs text-muted">One-time download. It stays on this device. {progress.text}</p>
         </div>

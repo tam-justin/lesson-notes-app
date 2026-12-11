@@ -192,7 +192,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="Delete this lesson?"
-        description="The lesson and its note are removed. This can't be undone."
+        description="The lesson and its note are removed. This can’t be undone."
         confirmLabel="Delete lesson"
         onConfirm={() => {
           deleteLesson(id)

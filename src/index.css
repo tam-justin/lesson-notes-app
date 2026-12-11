@@ -118,6 +118,19 @@ h1, h2, h3 {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* Focus is moved to these by script (route change, skip link) so screen readers start there; they are not controls,
+   so they take no ring. */
+main:focus-visible,
+h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+/* Set for one frame while the theme changes, so every color transition does not fire at once and smear. */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
+}
 
 /* Utilities beat the components layer regardless of class order, so a caller's w-auto overrides this default. */
 @layer components {

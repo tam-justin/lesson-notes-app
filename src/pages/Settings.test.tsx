@@ -43,7 +43,7 @@ describe('SettingsPage backup', () => {
   it('explains how to recover from a file that is not a backup, without raw error text', async () => {
     setup()
     await upload('{"hello": 1}')
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Couldn't import this file. Choose a .json file made with Export JSON."))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Couldn’t import this file. Choose a .json file made with Export JSON."))
     expect(screen.getByRole('status')).not.toHaveTextContent('Not a Lesson Notes backup')
   })
 

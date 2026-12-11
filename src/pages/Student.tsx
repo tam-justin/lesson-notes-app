@@ -269,7 +269,7 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
       <ConfirmDialog
         open={projectToDelete !== null}
         onOpenChange={(o) => !o && setProjectToDelete(null)}
-        title={`Delete "${projectToDelete?.name ?? ''}"?`}
+        title={`Delete “${projectToDelete?.name ?? ''}”?`}
         description="Its lessons are kept but will have no project."
         confirmLabel="Delete project"
         onConfirm={() => {
@@ -282,7 +282,7 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
         open={del}
         onOpenChange={setDel}
         title={`Delete ${student.firstName}?`}
-        description={`This also deletes ${allLessons.length} lesson${allLessons.length === 1 ? '' : 's'} and ${projects.length} project${projects.length === 1 ? '' : 's'}. This can't be undone.`}
+        description={`This also deletes ${allLessons.length} lesson${allLessons.length === 1 ? '' : 's'} and ${projects.length} project${projects.length === 1 ? '' : 's'}. This can’t be undone.`}
         confirmLabel="Delete student"
         onConfirm={() => {
           deleteStudent(id)

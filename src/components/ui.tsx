@@ -19,7 +19,7 @@ export function Button({
   return (
     <button
       {...p}
-      className={`inline-flex h-11 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50 md:h-10 ${variants[variant]} ${className}`}
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold transition-[color,background-color,border-color,opacity] duration-100 disabled:cursor-not-allowed disabled:opacity-50 md:h-10 ${variants[variant]} ${className}`}
     />
   )
 }
@@ -96,7 +96,7 @@ export function Dialog({
               <X size={18} />
             </RDialog.Close>
           </header>
-          <div className="overflow-y-auto px-5 py-4">{children}</div>
+          <div className="overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
         </RDialog.Content>
       </RDialog.Portal>
     </RDialog.Root>
@@ -107,7 +107,7 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
   return (
     <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center">
       <p className="font-display text-lg font-semibold">{title}</p>
-      <p className="mx-auto mt-1 max-w-sm text-sm text-muted">{body}</p>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-pretty text-muted">{body}</p>
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   )

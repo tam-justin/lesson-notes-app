@@ -112,7 +112,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const dark = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
       const t = data.theme === 'system' ? (dark.matches ? 'dark' : 'light') : data.theme
-      document.documentElement.dataset.theme = t
+      const root = document.documentElement
+      if (root.dataset.theme === t) return
+      // Swap the palette with transitions off, then turn them back on once the new colors have been applied.
+      root.dataset.themeSwitching = ''
+      root.dataset.theme = t
+      void getComputedStyle(root).color
+      requestAnimationFrame(() => delete root.dataset.themeSwitching)
     }
     apply()
     dark.addEventListener('change', apply)

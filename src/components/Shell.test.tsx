@@ -65,7 +65,7 @@ describe('Shell', () => {
     setup()
     await act(async () => screen.getByRole('button', { name: 'add' }).click())
     await flushSave()
-    expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't save to this device/)
+    expect(screen.getByRole('alert')).toHaveTextContent(/Couldn’t save to this device/)
     // In the flow, so it never covers the page's first controls.
     expect(screen.getByRole('alert').className).toContain('sticky')
     expect(screen.getByRole('alert').className).not.toContain('fixed')

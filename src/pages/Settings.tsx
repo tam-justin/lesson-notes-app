@@ -39,7 +39,7 @@ export function SettingsPage() {
       setMsg('')
       setPending(migrate(raw))
     } catch {
-      setMsg("Couldn't import this file. Choose a .json file made with Export JSON.")
+      setMsg("Couldn’t import this file. Choose a .json file made with Export JSON.")
     }
   }
 
@@ -62,7 +62,7 @@ export function SettingsPage() {
                   onChange={() => setTheme(value)}
                   className="peer sr-only"
                 />
-                <span className="flex h-11 items-center gap-2 px-4 text-sm font-semibold text-muted transition-colors hover:bg-surface-2 peer-checked:bg-ink peer-checked:text-on-ink peer-focus-visible:relative peer-focus-visible:z-10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus md:h-10">
+                <span className="flex h-11 items-center gap-2 px-4 text-sm font-semibold text-muted transition-[color,background-color] duration-100 hover:bg-surface-2 peer-checked:bg-ink peer-checked:text-on-ink peer-focus-visible:relative peer-focus-visible:z-10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus md:h-10">
                   <Icon size={16} aria-hidden /> {label}
                 </span>
               </label>

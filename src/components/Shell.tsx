@@ -17,7 +17,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
       {saved.error && (
         // Sticky and in the flow, so it pushes the page down instead of covering the back link.
         <div role="alert" className="sticky top-0 z-40 border-b border-danger bg-surface px-4 py-2 text-center text-sm text-danger">
-          Couldn't save to this device. Storage may be full. Export a backup in Settings so nothing is lost.
+          Couldn’t save to this device. Storage may be full. Export a backup in Settings so nothing is lost.
         </div>
       )}
       {/* The hash is the route, so following #main would navigate. Move focus to the content instead. */}
