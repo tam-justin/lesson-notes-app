@@ -195,7 +195,7 @@ export async function polishSection(e: Pick<MLCEngineInterface, 'chat'>, input: 
     text = await askNote([
       ...messages,
       { role: 'assistant', content: text },
-      { role: 'user', content: `That was rejected: ${problems.join('; ')}. Rewrite it following every rule. Output only the note text.` },
+      { role: 'user', content: `That was rejected:\n${problems.map((p, i) => `${i + 1}. ${p}`).join('\n')}\nRewrite it following every rule. Output only the note text.` },
     ])
     problems = check(text)
   }

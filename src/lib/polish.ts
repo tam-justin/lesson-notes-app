@@ -68,6 +68,7 @@ Rules:
 2. Add nothing and remove nothing: no new facts, reasons, goals, praise, or evaluations, and keep every detail and rating the draft states.
 3. Keep the voice (first-person plural "we", warm and formal) and the tense. Where the draft says "we", keep "we"; never change it to "they" or the student's name.
    Keep every sentence, number, and tool name. Fix spelling and grammar errors you find, without rewording what is already correct.
+   Text inside quotation marks is someone's exact words: keep it exactly as written, spelling included.
 4. Refer to the student by first name. Never use he, she, him, her, his, or hers.
 5. The Activity line, when there is one, names the activity. Write it without quotes. You may fix an obvious typo in it (two swapped letters, or one missing or extra letter; up to two letters in a long name); otherwise keep it exactly.
 6. Output only the edited note text. No headings, no greeting, no sign-off, no commentary.`
@@ -199,7 +200,9 @@ function sameName(candidate: string, name: string, avoid: string[] = []): boolea
   const b = compact(name)
   if (!a || !b) return false
   if (a === b) return true
-  if (COMMON.has(a) || avoid.some((t) => compact(t) === a)) return false
+  // A short name must not become a common word ("Maze" is not "made"); a longer one may lose a doubled letter
+  // ("Gamee" to "Game"). No name may become another term of the section.
+  if ((b.length <= 4 && COMMON.has(a)) || avoid.some((t) => compact(t) === a)) return false
   const d = typoDistance(a, b)
   if (d > maxNameEdits(name)) return false
   if (b.length < 8 && a.length === b.length && [...a].sort().join('') !== [...b].sort().join('')) return false
@@ -404,9 +407,9 @@ export function checkPolish(
   const draftName = draft?.activity ? findName(draft.text, draft.activity) : null
   // A draft checked without its activity (older callers) falls back to its quoted text, which is how older drafts
   // marked the activity name.
-  const activities = draft
-    ? draft.activity ? (draftName ? [draftName] : []) : quoted(draft.text)
-    : activityNames(facts)
+  // An empty activity (the Plan section, or an unnamed activity) still means the caller passed one.
+  const legacy = draft !== undefined && draft.activity === undefined
+  const activities = draft ? (legacy ? quoted(draft.text) : draftName ? [draftName] : []) : activityNames(facts)
   for (const name of new Set(activities)) {
     if (!findName(out, name, avoid)) {
       const fix = compact(name).length >= 8 ? 'two letters' : 'one letter, by a swap or a missing or extra letter'
@@ -414,7 +417,7 @@ export function checkPolish(
     }
   }
   // Text the instructor quoted is theirs and must survive as written.
-  const quotes = draft?.activity ? quoted(draft.text).filter((t) => !activities.some((a) => sameName(t, a))) : []
+  const quotes = draft && !legacy ? quoted(draft.text).filter((t) => !activities.some((a) => sameName(t, a))) : []
   for (const text of new Set(quotes)) {
     if (!squash(out).includes(squash(text))) problems.push(`it changed or dropped the quoted text "${text}"`)
   }

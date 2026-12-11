@@ -164,7 +164,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({
       ...d,
       projects: d.projects.filter((p) => p.id !== id),
-      lessons: d.lessons.map((l) => (l.projectId === id ? { ...l, projectId: null } : l)),
+      lessons: d.lessons.map((l) => ({
+        ...l,
+        projectId: l.projectId === id ? null : l.projectId,
+        ...(l.createdProjectId === id ? { createdProjectId: null } : {}),
+      })),
     }))
   }, [])
 

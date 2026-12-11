@@ -277,6 +277,17 @@ describe('checkPolish on a hand-edited draft', () => {
     expect(problems).not.toMatch(/activity name/)
   })
 
+  it('reports a dropped quote as a quote in a section with no activity, such as the plan', () => {
+    const draft = { text: 'Riley asked "can we make it harder". Next week we will add levels.', knownTerms: [], activity: '' }
+    const problems = checkPolish('Next week we will add levels.', [draft.text], [], draft).join()
+    expect(problems).toMatch(/quoted text "can we make it harder"/)
+    expect(problems).not.toMatch(/activity name/)
+  })
+
+  it('lets a longer name lose a doubled letter even when that leaves a common word', () => {
+    expect(checkPolish('We built Game. Riley did well.', ['Activity: Gamee'], [])).toEqual([])
+  })
+
   it('keeps checking a name an older draft quoted', () => {
     const old = { text: 'We worked on "Maze Runner". Riley did well.', knownTerms: [] }
     expect(checkPolish('We worked on Maze Runner. Riley did well.', [old.text], [], old)).toEqual([])
