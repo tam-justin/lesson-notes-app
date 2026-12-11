@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/components/Shell.tsx"
+        ],
+        "createdAt": "2026-12-11T07:32:29.609Z",
+        "reason": "Claude triage: max-md:border-t-2 (phone tab indicator) and md:rounded-md never apply at the same breakpoint; URL scans at 390/1440 did not flag it"
+      }
+    ]
+  }
+}

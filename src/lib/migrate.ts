@@ -38,11 +38,21 @@ const activity = (v: unknown): Activity => {
 const jots = (v: unknown): Jot[] =>
   records(v).map((j) => ({ id: str(j.id) || uid(), at: num(j.at, 0), text: str(j.text) })).filter((j) => j.text)
 
+/**
+ * The template once quoted the activity name ('We started with "Maze".') and introduced comments with "Regarding".
+ * A baseline in that wording would mark every older edited section as out of date, so it is brought to today's.
+ */
+export const upgradeBaseline = (b: string) =>
+  b
+    .replace(/^(We started with|Our main activity was) "(.*?)"\.(?=\s|$)/, (_, lead: string, name: string) =>
+      `${lead} ${name}${/[.!?]$/.test(name) ? '' : '.'}`)
+    .replace(/(^|[.!?]\s+)Regarding (?=[^,]+,)/g, '$1With ')
+
 const noteEdits = (v: unknown): Record<string, NoteEdit> => {
   const out: Record<string, NoteEdit> = {}
   if (isObj(v)) {
     for (const [heading, e] of Object.entries(v)) {
-      if (isObj(e) && typeof e.text === 'string') out[heading] = { text: e.text, baseline: str(e.baseline) }
+      if (isObj(e) && typeof e.text === 'string') out[heading] = { text: e.text, baseline: upgradeBaseline(str(e.baseline)) }
     }
   }
   return out

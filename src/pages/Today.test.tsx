@@ -173,6 +173,25 @@ describe('leaving an empty lesson', () => {
     expect(stored().lessons).toHaveLength(0)
   })
 
+  it('keeps a lesson that holds only jots from an older version, and does not offer to discard it', async () => {
+    const jotOnly = lesson('l1', { main: { name: '', concepts: [], details: '' }, jots: [{ id: 'j1', at: 1, text: 'asked about clones' }] })
+    seed([jotOnly])
+    open()
+    await leave('#/')
+    await flushSave()
+    expect(stored().lessons).toHaveLength(1)
+    expect(screen.queryByText('Empty lesson')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Discard/ })).not.toBeInTheDocument()
+  })
+
+  it('treats a lesson whose id starts with the left one as a different lesson', async () => {
+    seed([lesson('l1', { main: { name: '', concepts: [], details: '' } }), lesson('l10')])
+    open()
+    await leave('#/lessons/l10')
+    await flushSave()
+    expect(stored().lessons.map((l: { id: string }) => l.id)).toEqual(['l10'])
+  })
+
   it('keeps it when only switching to the Note tab, or when anything was written', async () => {
     seed([lesson('l1', { main: { name: '', concepts: [], details: '' } })])
     open()

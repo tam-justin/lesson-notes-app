@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { migrate } from './migrate'
+import { migrate, upgradeBaseline } from './migrate'
+import { resolveNote } from './note'
 
 const v1Lesson = (over: object = {}) => ({
   id: 'l1', studentId: 's1', date: '2026-10-01', startedAt: 0,
@@ -51,5 +52,29 @@ describe('migrate', () => {
     expect(migrate(v2).theme).toBe('dark')
     expect(migrate(null).students).toEqual([])
     expect(migrate('nope').lessons).toEqual([])
+  })
+
+  it('brings note baselines saved under the old template wording up to date, so edits are not all marked stale', () => {
+    const old = 'Our main activity was "Maze". Riley worked independently on loops. Regarding loops, indexing was tricky.'
+    const data = migrate({
+      version: 2,
+      students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }],
+      projects: [],
+      lessons: [{
+        ...v1Lesson(), note: undefined,
+        main: { name: 'Maze', concepts: [{ id: 'c', name: 'loops', rating: 3, comment: 'indexing was tricky' }], details: '' },
+        noteEdits: { 'Main activity': { text: 'My own words about Maze.', baseline: old } },
+      }],
+    })
+    const main = resolveNote({ firstName: 'Riley' }, data.lessons[0])[1]
+    expect(main.stale).toBe(false)
+    expect(main.body).toBe('My own words about Maze.')
+  })
+
+  it('rewrites only the old wording of a baseline', () => {
+    expect(upgradeBaseline('We started with "Go!". Fine.')).toBe('We started with Go! Fine.')
+    expect(upgradeBaseline('We started with Maze. Regarding loops, ok.')).toBe('We started with Maze. With loops, ok.')
+    const current = 'Our main activity was Maze. With loops, Riley was "stuck" at first.'
+    expect(upgradeBaseline(current)).toBe(current)
   })
 })

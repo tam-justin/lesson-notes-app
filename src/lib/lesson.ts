@@ -2,8 +2,10 @@ import type { Activity, AppData, Lesson } from '../types'
 
 const blank = (a: Activity) => !a.name.trim() && a.concepts.length === 0 && !a.details.trim()
 
-/** Nothing was written in the lesson: no activities, concepts, plan, private notes or note text. */
+/** Nothing was written in the lesson: no activities, concepts, plan, private notes, note text or (older) jots. */
 export const isEmptyLesson = (l: Lesson) =>
+  // Jots are no longer shown, but a lesson holding only jots still holds the instructor's words.
+  l.jots.length === 0 &&
   blank(l.warmup) &&
   blank(l.main) &&
   !l.nextPlan.trim() &&

@@ -8,7 +8,7 @@ Rules:
 2. Do not use filler such as "introductory", "foundational", "reinforce", "solidify", "demonstrate", "great", or "excellent".
 3. Say how the student did only as the FACTS say. Never blur different ratings together.
 4. Refer to the student by first name. Never use he, she, him, her, his, or hers. Use "they" or "their" sparingly, or repeat the name.
-5. Write activity names as plain words in the sentence, without quotes, and fix obvious spelling mistakes in them. Keep concept names as written.
+5. Write activity names as plain words in the sentence, without quotes. You may fix an obvious one-letter typo in them (two letters in a long name); otherwise keep them exactly. Keep concept names as written.
 6. Mention each concept once, together with how the student did. Do not list the concepts separately before the ratings.
 7. Work an instructor's comment about a concept into a sentence of its own, with the student's name as the subject.
 8. Keep every number, tool name, and other detail from the instructor's notes. Where a note says "we" did something, keep "we"; do not change it to "they" or the student's name.
@@ -69,7 +69,7 @@ Rules:
 3. Keep the voice (first-person plural "we", warm and formal) and the tense. Where the draft says "we", keep "we"; never change it to "they" or the student's name.
    Keep every sentence, number, and tool name. Fix spelling and grammar errors you find, without rewording what is already correct.
 4. Refer to the student by first name. Never use he, she, him, her, his, or hers.
-5. The Activity line, when there is one, names the activity. Write it without quotes and fix only obvious spelling mistakes in it.
+5. The Activity line, when there is one, names the activity. Write it without quotes. You may fix an obvious one-letter typo in it (two letters in a long name); otherwise keep it exactly.
 6. Output only the edited note text. No headings, no greeting, no sign-off, no commentary.`
 
 export const DRAFT_EXAMPLES: Example[] = [
@@ -152,12 +152,48 @@ function editDistance(a: string, b: string): number {
 
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
 
+/** Optimal string alignment distance: like edit distance, but swapping two neighbouring letters counts as one edit. */
+function typoDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)))
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+    }
+  }
+  return d[a.length][b.length]
+}
+
+/** Names compare on their letters and digits only, so punctuation, hyphens, spacing and case never count as a change. */
+const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+
+/** Common short words a short activity name must not be "corrected" into ("Maze" is not "made"). */
+const COMMON = new Set(
+  ('a an and are as at be but by can did do for from get go got had has have he her him his how if in into is it its ' +
+    'let lot made make many may me more most much must my no not now of off on one or our out own put ran run said same ' +
+    'saw say see set she so some take than that the them then they this time to too two up us use very was way we well ' +
+    'went were what when who why will with word work yes yet you game name came come done gone home like line long look ' +
+    'love mode more move need next nice note only open over part play read real rest ring same sing song sort talk tell ' +
+    'test text that then this turn type wait walk want week what word year bake cake code data file find fine fire five ' +
+    'four full help hide high hold join jump just keep kind king last left life list live lock lose mark mind miss').split(' '),
+)
+
 /**
- * A typo fix may change a letter or two; anything bigger means the model rewrote the name. Names are found in running
- * text now (they are not quoted), so a short name gets less slack: "Maze" must not match "made".
+ * A typo fix may change one letter (a swap of neighbours counts as one), or two in a name of eight letters or more;
+ * anything bigger means the model rewrote the name. Names are found in running text, so a short name cannot be
+ * "fixed" into a different common word.
  */
-const maxNameEdits = (name: string) => (squash(name).length >= 8 ? 2 : squash(name).length >= 5 ? 1 : 0)
-const sameName = (a: string, name: string) => editDistance(squash(a), squash(name)) <= maxNameEdits(name)
+export const maxNameEdits = (name: string) => (compact(name).length >= 8 ? 2 : 1)
+
+function sameName(candidate: string, name: string): boolean {
+  const a = compact(candidate)
+  const b = compact(name)
+  if (!a || !b) return false
+  if (a === b) return true
+  if (b.length <= 4 && COMMON.has(a)) return false
+  return typoDistance(a, b) <= maxNameEdits(name)
+}
 
 /** The activity names in a section's facts ("Activity: Pong Game"; older facts quoted the name). */
 export const activityNames = (facts: string[]) =>
@@ -167,25 +203,25 @@ export const activityNames = (facts: string[]) =>
 
 const quoted = (text: string) => [...text.matchAll(/["“]([^"”]+)["”]/g)].map((m) => m[1])
 
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu
+const WORD = /[\p{L}\p{N}]+/gu
 
 /**
  * Finds an activity name in running text, allowing the same small typo either way, and returns it as the text spells
- * it. Windows of one word fewer or more than the name cover a split or merged word ("Tic Tac Toe" / "TicTac Toe").
+ * it. Words are compared without punctuation or spaces, and windows from one word up to one more than the name cover
+ * lists ("Rock, Paper, Scissors"), hyphens ("Tic-Tac-Toe") and split or merged words ("TicTac Toe").
  */
 export function findName(text: string, name: string): string | null {
   const words = [...text.matchAll(WORD)]
   const size = (name.match(WORD) ?? []).length
   if (!size) return null
-  for (const n of [size, size - 1, size + 1]) {
-    if (n < 1) continue
+  // Closest word count first, so the shortest faithful span is returned.
+  const sizes = Array.from({ length: size + 1 }, (_, i) => i + 1).sort((x, y) => Math.abs(x - size) - Math.abs(y - size) || x - y)
+  for (const n of sizes) {
     for (let i = 0; i + n <= words.length; i++) {
-      const window = words.slice(i, i + n).map((m) => m[0]).join(' ')
-      if (sameName(window, name)) {
-        const start = words[i].index!
-        const last = words[i + n - 1]
-        return text.slice(start, last.index! + last[0].length)
-      }
+      const start = words[i].index!
+      const last = words[i + n - 1]
+      const span = text.slice(start, last.index! + last[0].length)
+      if (sameName(span, name)) return span
     }
   }
   return null
@@ -355,7 +391,8 @@ export function checkPolish(
   const names = draft ? [...(draftName ? [draftName] : []), ...quoted(draft.text)] : activityNames(facts)
   for (const name of new Set(names)) {
     if (!findName(out, name)) {
-      problems.push(`it changed or dropped the activity name "${name}" (write it without quotes, fixing at most a one or two letter typo)`)
+      const n = maxNameEdits(name)
+      problems.push(`it changed or dropped the activity name "${name}" (write it without quotes; you may fix a typo of at most ${n === 1 ? 'one letter' : 'two letters'})`)
     }
   }
   // Quotes are only for text the source already quoted (an instructor's quote), never for new text.

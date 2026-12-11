@@ -17,7 +17,9 @@ export default function App() {
   useEffect(() => {
     const [, section, id] = previous.current.split('/')
     previous.current = path
-    if (section === 'lessons' && id && !path.startsWith(`/lessons/${id}`)) discardIfEmpty(id)
+    // Same lesson means the same id segment, not a prefix: /lessons/ab is not /lessons/abc.
+    const [, nextSection, nextId] = path.split('/')
+    if (section === 'lessons' && id && !(nextSection === 'lessons' && nextId === id)) discardIfEmpty(id)
   }, [path, discardIfEmpty])
   const [, section, id, sub] = path.split('/')
   let page = <TodayPage />

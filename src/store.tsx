@@ -118,7 +118,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       root.dataset.themeSwitching = ''
       root.dataset.theme = t
       void getComputedStyle(root).color
-      requestAnimationFrame(() => delete root.dataset.themeSwitching)
+      // rAF does not run in a background tab (the system theme can change there), so a timer clears it regardless.
+      const done = () => delete root.dataset.themeSwitching
+      requestAnimationFrame(done)
+      window.setTimeout(done, 100)
     }
     apply()
     dark.addEventListener('change', apply)

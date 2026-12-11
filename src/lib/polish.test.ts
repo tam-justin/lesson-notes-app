@@ -73,6 +73,28 @@ describe('checkPolish', () => {
       expect(activityNames(['Activity: "Pong"', 'Activity: Maze Runner'])).toEqual(['Pong', 'Maze Runner'])
     })
 
+    it('matches names with punctuation exactly as written, and across hyphens and spacing', () => {
+      const rps = ['Activity: Rock, Paper, Scissors, Lizard, Spock']
+      expect(checkPolish('We played Rock, Paper, Scissors, Lizard, Spock.', rps, [])).toEqual([])
+      expect(checkPolish('We played Rock Paper Scissors Lizard Spock.', rps, [])).toEqual([])
+      expect(findName('We built Tic-Tac-Toe today.', 'Tic Tac Toe')).toBe('Tic-Tac-Toe')
+      expect(findName('We built Tic Tac Toe today.', 'Tic-Tac-Toe')).toBe('Tic Tac Toe')
+      expect(findName('We built TicTacToe today.', 'Tic Tac Toe')).toBe('TicTacToe')
+    })
+
+    it('counts a swap of neighbouring letters as one typo, even in a short name', () => {
+      expect(checkPolish('We built Pong.', ['Activity: Pnog'], [])).toEqual([])
+      expect(checkPolish('We built Snake.', ['Activity: Snaek'], [])).toEqual([])
+      // Still only one edit for a short name, and never into a different common word.
+      expect(checkPolish('We built Ping Pang.', ['Activity: Pnog'], []).join()).toMatch(/at most one letter/)
+      expect(checkPolish('We made a game.', ['Activity: Maze'], []).join()).toMatch(/activity name "Maze"/)
+    })
+
+    it('says the real limit in the problem it reports', () => {
+      expect(checkPolish('We played chess.', ['Activity: Binary Seach Practice'], []).join()).toMatch(/at most two letters/)
+      expect(checkPolish('We played chess.', ['Activity: Snake'], []).join()).toMatch(/at most one letter/)
+    })
+
     it('finds a name split or merged by one word', () => {
       expect(findName('We played TicTac Toe today.', 'Tic Tac Toe')).toBe('TicTac Toe')
       expect(findName('We played tic tac toe.', 'Tic Tac Toe')).toBe('tic tac toe')
@@ -220,6 +242,14 @@ describe('checkPolish on a hand-edited draft', () => {
     // The lesson's own spelling can differ slightly from the draft's; the draft is what gets matched.
     const renamed = { ...typo, activity: 'Maze Runner' }
     expect(checkPolish('We worked on Maze Runner. Riley did well.', [typo.text], [], renamed)).toEqual([])
+  })
+
+  it('checks punctuated and hyphenated names in a hand-edited section', () => {
+    const rps = { text: 'We played Rock, Paper, Scissors, Lizard, Spock. Riley did well.', knownTerms: [], activity: 'Rock, Paper, Scissors, Lizard, Spock' }
+    expect(checkPolish(rps.text, [rps.text], [], rps)).toEqual([])
+    const ttt = { text: 'We built Tic-Tac-Toe. Riley did well.', knownTerms: [], activity: 'Tic Tac Toe' }
+    expect(checkPolish('We built Tic-Tac-Toe. Riley did well.', [ttt.text], [], ttt)).toEqual([])
+    expect(checkPolish('We built Noughts and Crosses. Riley did well.', [ttt.text], [], ttt).join()).toMatch(/activity name "Tic-Tac-Toe"/)
   })
 
   it('does not require a name the instructor took out of their text', () => {

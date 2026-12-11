@@ -56,6 +56,22 @@ describe('store', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
+  it('clears the theme-switch flag even when animation frames do not run (a background tab)', () => {
+    vi.useFakeTimers()
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    try {
+      const { result } = setup()
+      act(() => result.current.setTheme('light'))
+      act(() => result.current.setTheme('dark'))
+      expect(document.documentElement.dataset.themeSwitching).toBe('')
+      act(() => vi.advanceTimersByTime(200))
+      expect(document.documentElement.dataset.themeSwitching).toBeUndefined()
+    } finally {
+      raf.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   it('turns transitions off for the frame the theme changes in, then back on', async () => {
     const { result } = setup()
     act(() => result.current.setTheme('light'))
