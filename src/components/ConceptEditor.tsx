@@ -26,6 +26,8 @@ export function ConceptEditor({
   const detailRefs = useRef(new Map<string, HTMLTextAreaElement>())
   // The last concept removed, so it can be put back where it was.
   const [removed, setRemoved] = useState<{ entry: ConceptEntry; index: number } | null>(null)
+  // The concept added most recently in this session: only it animates in, so existing rows don't move on load.
+  const [added, setAdded] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const undoRef = useRef<HTMLButtonElement>(null)
   const listId = useId()
@@ -37,7 +39,9 @@ export function ConceptEditor({
   const add = (n = name.trim()) => {
     if (!n) return
     // New concepts start unrated: a default rating would put a judgement in the note that nobody made.
-    onChange([...concepts, { id: uid(), name: n, comment: '' }])
+    const id = uid()
+    onChange([...concepts, { id, name: n, comment: '' }])
+    setAdded(id)
     setName('')
     setRemoved(null)
   }
@@ -136,7 +140,7 @@ export function ConceptEditor({
       {concepts.length > 0 && (
         <ul className="mt-3 space-y-3">
           {concepts.map((c) => (
-            <li key={c.id} className="rounded-md border border-line p-3">
+            <li key={c.id} className={`rounded-md border border-line p-3 ${c.id === added ? 'enter' : ''}`}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="min-w-0 font-semibold">
                   {c.name}

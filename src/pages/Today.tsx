@@ -160,7 +160,7 @@ export function TodayPage() {
                   type="button"
                   onClick={() => start(s.id)}
                   aria-label={`Start lesson with ${s.firstName}`}
-                  className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-line bg-surface p-3 text-left transition-[color,background-color,border-color] duration-100 hover:bg-surface-2"
+                  className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-line bg-surface p-3 text-left transition-[color,background-color,border-color,scale] duration-150 ease-(--ease-out) hover:bg-surface-2 motion-safe:active:scale-[0.985]"
                 >
                   <Avatar name={s.firstName} />
                   <span className="min-w-0 flex-1">

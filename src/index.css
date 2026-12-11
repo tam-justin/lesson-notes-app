@@ -168,16 +168,67 @@ h1[tabindex='-1']:focus-visible {
   );
 }
 
-/* A small inline message (an undo offer) arriving: fades and settles 4px. A transition, not keyframes, so it retargets
-   if it is replaced mid-way. The reduced-motion rule below turns it off. */
+/* Motion curves (Emil Kowalski's set): ease-out for things entering or leaving, drawer for the phone sheet. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  interpolate-size: allow-keywords;
+}
+
+/* A small inline message (an undo offer) or a new row arriving: fades and settles 4px. A transition, not keyframes,
+   so it retargets if it is replaced mid-way. */
 .enter {
-  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
   @starting-style {
     opacity: 0;
     transform: translateY(4px);
   }
 }
 
+/* Icons that swap in place (Copy -> Check): both stay mounted and cross-fade with a little scale and blur. */
+.swap {
+  transition-property: opacity, scale, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
+}
+
+/* Disclosures grow to their height instead of jumping. Browsers without ::details-content keep the instant open. */
+.disclose::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete;
+}
+.disclose[open]::details-content {
+  block-size: auto;
+}
+
+/* Dialogs. Radix sets data-state and waits for the closing animation before unmounting, so these are keyframes.
+   Desktop: fades in from 96% and stays centred (the centring uses the separate translate property). Phone: the
+   bottom sheet slides up from the edge it lives on, and leaves the same way. */
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes dialog-out { to { opacity: 0; transform: scale(0.96); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+.dialog[data-state='open'] { animation: dialog-in 200ms var(--ease-out); }
+.dialog[data-state='closed'] { animation: dialog-out 150ms var(--ease-out); }
+.backdrop[data-state='open'] { animation: fade-in 200ms var(--ease-out); }
+.backdrop[data-state='closed'] { animation: fade-out 150ms var(--ease-out); }
+@media (width < 48rem) {
+  .dialog[data-state='open'] { animation: sheet-in 400ms var(--ease-drawer); }
+  .dialog[data-state='closed'] { animation: sheet-out 250ms var(--ease-drawer); }
+  .backdrop[data-state='open'] { animation-duration: 400ms; }
+  .backdrop[data-state='closed'] { animation-duration: 250ms; }
+}
+
+/* Reduced motion means gentler, not none: keep opacity fades that explain what appeared, drop movement and scale. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { transition-property: opacity !important; }
+  .enter { @starting-style { transform: none; } }
+  .swap { scale: 1 !important; filter: none !important; }
+  .disclose::details-content { transition: none; }
+  .dialog[data-state='open'] { animation: fade-in 200ms var(--ease-out); }
+  .dialog[data-state='closed'] { animation: fade-out 150ms var(--ease-out); }
 }

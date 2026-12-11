@@ -217,7 +217,7 @@ export function NotePanel({
                 <Button onClick={() => reset(s)} disabled={busy}>Use updated draft</Button>
                 <Button variant="ghost" onClick={() => keepMine(s)} disabled={busy}>Keep mine</Button>
               </div>
-              <details className="group mt-1">
+              <details className="disclose group mt-1">
                 <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold md:min-h-8 [&::-webkit-details-marker]:hidden">
                   <ChevronRight size={14} aria-hidden className="transition-transform duration-150 group-open:rotate-90" />
                   Show updated draft
@@ -283,7 +283,7 @@ export function NotePanel({
         {!canPolish && (
           <p className="text-sm text-muted">AI polishing needs a browser with WebGPU (recent Chrome or Edge). You can still edit the draft and copy it.</p>
         )}
-        <details className="group text-sm">
+        <details className="disclose group text-sm">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium md:min-h-9 [&::-webkit-details-marker]:hidden">
             <ChevronRight size={14} aria-hidden className="transition-transform duration-150 group-open:rotate-90" />
             How polishing works
@@ -295,7 +295,7 @@ export function NotePanel({
             <p>The review pass asks the model to compare its text with the source and fix anything added, dropped or changed. It is slower.</p>
           </div>
         </details>
-        <details className="group text-sm">
+        <details className="disclose group text-sm">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium md:min-h-9 [&::-webkit-details-marker]:hidden">
             <ChevronRight size={14} aria-hidden className="transition-transform duration-150 group-open:rotate-90" />
             AI options
@@ -338,7 +338,10 @@ export function NotePanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => copy('rich')} disabled={busy || empty}>
-              {copied === 'rich' ? <Check size={16} /> : <Copy size={16} />}
+              <span aria-hidden className="grid *:col-start-1 *:row-start-1">
+                <Copy size={16} className={`swap ${copied === 'rich' ? 'scale-25 opacity-0 blur-[2px]' : ''}`} />
+                <Check size={16} className={`swap ${copied === 'rich' ? '' : 'scale-25 opacity-0 blur-[2px]'}`} />
+              </span>
               {copied === 'rich' ? 'Copied' : 'Copy note'}
             </Button>
             <Button variant="ghost" onClick={() => copy('plain')} disabled={busy || empty}>
