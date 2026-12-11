@@ -17,7 +17,8 @@ Data is stored per browser and per address, so notes entered on one URL do not a
 - **Live note**: the parent-facing note is always generated from the lesson in a formal "we" voice, and a live summary sits beside the lesson form. There is no separate "generate" step. If you edit a section by hand, your text is kept; if the lesson changes afterward, that section shows a notice with *Use updated draft* or *Keep mine*.
 - **Polish with AI**: an optional button that rewrites each section with a small model running entirely in your browser ([WebLLM](https://github.com/mlc-ai/web-llm), Qwen3 8B, Llama 3.1 8B, or a smaller model for low-memory machines). **Copy note** copies rich text (or **Copy as plain text**) and marks the note as written, with an Undo.
 - **Concept progress**: a per-student grid of ratings over the last six lessons.
-- **Today**: the lesson in progress (or the student most likely next) with one Start/Continue button, then the notes still to write and every student. A lesson left completely empty is discarded when you leave it.
+- **Today**: the lesson in progress (or the student most likely next) with one Start/Continue button, then the notes still to write (today's lessons marked *In progress*) and every student. A lesson left completely empty is discarded when you leave it, and older empty lessons can be discarded from Today.
+- **No quick jots**: the jot rail is gone. Jots saved by older versions stay in your data and backups but are not shown.
 
 ## Privacy and data
 
@@ -32,7 +33,7 @@ There is no server and no account. Everything is stored in your browser's `local
 
 - A browser with WebGPU (recent Chrome or Edge). Without it, the template draft still works.
 - A one-time download per model, cached by the browser afterward: Qwen3 8B (about 5.7 GB, the default) or Llama 3.1 8B (about 5 GB). Both need roughly 6 GB of free GPU memory. On GPUs without half-precision support or a 4 GiB buffer limit, the app defaults to a low-memory model, Qwen2.5 3B (about 2.5 GB), and shows a note that it is less accurate: it can drop verbs, reword activity names, or blur ratings. In side-by-side tests Qwen3 followed the facts most faithfully; Llama sometimes softened a rating. Your own choice, made under **AI options** below the button, always wins. Keep the dev server on port 4173 so the cache and your data stay put.
-- The model is given the lesson's facts, not the draft prose, and its output is checked: concept names must survive, activity names may only have a one or two letter typo fixed, and invented filler words, stray quoted text and he/she pronouns are rejected. It gets one retry; if the output still fails, that section keeps your draft and you are told which one. Sections you edited by hand are lightly cleaned up from your own text, and details you removed are not allowed back. Every number and sentence the instructor wrote must survive, and "we" must stay "we". With **Double-check with a review pass** on (it is off by default), a second prompt to the same model compares the polished text with its source and lists anything added, dropped or changed; a finding triggers one rewrite that must pass the same checks. It adds roughly one extra model call per section. The checks cannot catch every error, such as a rating attached to the wrong thing.
+- The model is given the lesson's facts, not the draft prose, and its output is checked: concept names must survive, activity names (written without quotes, as in the draft) may only have a small typo fixed (two letters in a long name, one in a short one, none in a name of four letters or fewer), and invented filler words, stray quoted text and he/she pronouns are rejected. It gets one retry; if the output still fails, that section keeps your draft and you are told which one. Sections you edited by hand are lightly cleaned up from your own text, and details you removed are not allowed back; if your text still names the activity, that name gets the same check. Every number and sentence the instructor wrote must survive, and "we" must stay "we". With **Double-check with a review pass** on (it is off by default), a second prompt to the same model compares the polished text with its source and lists anything added, dropped or changed; a finding triggers one rewrite that must pass the same checks. It adds roughly one extra model call per section. The checks cannot catch every error, such as a rating attached to the wrong thing.
 - Small models can still drift from the facts. Always read the result before copying; **Undo polish** restores the previous text, and **Reset note** removes all edits and rebuilds the note from the lesson (the lesson itself is untouched; use **Delete lesson** to remove a lesson).
 
 ## Development
@@ -56,9 +57,15 @@ Static site. Connect the repo to Vercel with the Vite preset (build command `npm
 ```
 src/
   store.tsx          app state + localStorage persistence
+  types.ts           data model (students, projects, lessons)
   lib/note.ts        template note builder and copy formats
+  lib/polish.ts      prompts and the checks a polished section must pass
   lib/llm.ts         in-browser model loading and polishing
   lib/llm.worker.ts  runs the model off the main thread
+  lib/migrate.ts     loads and repairs saved or imported data
+  lib/backup.ts      backup reminders
+  lib/lesson.ts      Today's lead lesson and empty-lesson rules
+  lib/router.ts      hash routing and focus on navigation
   pages/             Today, Students, Student, Lesson, Settings
-  components/        Shell, ConceptEditor, Rating, NotePreview, ui
+  components/        Shell, ActivitySection, ConceptEditor, Rating, NotePanel, NoteSummary, ProjectDialog, ErrorBoundary, ui
 ```

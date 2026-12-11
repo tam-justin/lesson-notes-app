@@ -94,13 +94,17 @@ export function sectionFacts(student: Pick<Student, 'firstName'>, lesson: Lesson
   }
   const p = activityParts(student.firstName, heading === 'Warmup' ? lesson.warmup : lesson.main)
   return [
-    p.name && `Activity: "${p.name}"`,
+    p.name && `Activity: ${p.name}`,
     p.concepts.length && `Concepts covered: ${list(p.concepts)}`,
     p.rating,
     ...p.comments.map((c) => `About ${c.concept}: ${c.text}`),
     p.details && `Instructor's notes: ${p.details}`,
   ].filter((f): f is string => typeof f === 'string' && f !== '')
 }
+
+/** The activity a section is about, as typed on the lesson. */
+export const activityName = (lesson: Lesson, heading: string) =>
+  heading === 'Warmup' ? lesson.warmup.name.trim() : heading === 'Main activity' ? lesson.main.name.trim() : ''
 
 /** Concept names that must appear in a polished version of the section. */
 export function requiredTerms(lesson: Lesson, heading: string): string[] {

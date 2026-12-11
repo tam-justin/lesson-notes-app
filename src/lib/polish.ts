@@ -8,7 +8,7 @@ Rules:
 2. Do not use filler such as "introductory", "foundational", "reinforce", "solidify", "demonstrate", "great", or "excellent".
 3. Say how the student did only as the FACTS say. Never blur different ratings together.
 4. Refer to the student by first name. Never use he, she, him, her, his, or hers. Use "they" or "their" sparingly, or repeat the name.
-5. Put activity names in quotes and fix obvious spelling mistakes in them. Keep concept names as written.
+5. Write activity names as plain words in the sentence, without quotes, and fix obvious spelling mistakes in them. Keep concept names as written.
 6. Mention each concept once, together with how the student did. Do not list the concepts separately before the ratings.
 7. Work an instructor's comment about a concept into a sentence of its own, with the student's name as the subject.
 8. Keep every number, tool name, and other detail from the instructor's notes. Where a note says "we" did something, keep "we"; do not change it to "they" or the student's name.
@@ -19,6 +19,8 @@ interface Example {
   heading: string
   student: string
   facts: string[]
+  /** For a draft example: the activity name as the draft writes it. */
+  activity?: string
   text: string
 }
 
@@ -27,24 +29,24 @@ export const EXAMPLES: Example[] = [
     heading: 'Warmup',
     student: 'Maya',
     facts: [
-      'Activity: "reverse a strng"',
+      'Activity: reverse a strng',
       'Concepts covered: strings and loops',
       'Maya handled strings with ease and worked independently on loops.',
       "Instructor's notes: tried slicing first then wrote a for loop herself",
     ],
-    text: 'We started with "Reverse a String". Maya handled strings with ease and worked independently on loops.\n\nMaya tried slicing first and then wrote a for loop without help.',
+    text: 'We started with Reverse a String. Maya handled strings with ease and worked independently on loops.\n\nMaya tried slicing first and then wrote a for loop without help.',
   },
   {
     heading: 'Main activity',
     student: 'Sam',
     facts: [
-      'Activity: "Pong Game"',
+      'Activity: Pong Game',
       'Concepts covered: functions and conditionals',
       'Sam worked independently on conditionals and found functions challenging and needed a lot of guidance.',
       'About functions: needed a worked example',
       "Instructor's notes: got the paddle moving, ball bounce logic not finished",
     ],
-    text: 'Our main activity was "Pong Game". Sam worked independently on conditionals but found functions challenging and needed a lot of guidance. With functions, Sam needed a worked example.\n\nSam got the paddle moving, and the ball bounce logic is not yet finished.',
+    text: 'Our main activity was Pong Game. Sam worked independently on conditionals but found functions challenging and needed a lot of guidance. With functions, Sam needed a worked example.\n\nSam got the paddle moving, and the ball bounce logic is not yet finished.',
   },
   {
     heading: 'Plan for next week',
@@ -67,15 +69,17 @@ Rules:
 3. Keep the voice (first-person plural "we", warm and formal) and the tense. Where the draft says "we", keep "we"; never change it to "they" or the student's name.
    Keep every sentence, number, and tool name. Fix spelling and grammar errors you find, without rewording what is already correct.
 4. Refer to the student by first name. Never use he, she, him, her, his, or hers.
-5. Keep activity names in quotes and fix obvious spelling mistakes in them.
+5. The Activity line, when there is one, names the activity. Write it without quotes and fix only obvious spelling mistakes in it.
 6. Output only the edited note text. No headings, no greeting, no sign-off, no commentary.`
 
 export const DRAFT_EXAMPLES: Example[] = [
   {
     heading: 'Warmup',
     student: 'Maya',
-    facts: ['we did "reverse a strng" as a warmup. maya tried slicing first then wrote the for loop herself, took her a few tries tho'],
-    text: 'We did "Reverse a String" as a warmup. Maya tried slicing first and then wrote the for loop herself. It took her a few tries, but she got there.',
+    // The draft as the model receives it: pronouns already swapped for the name (see neutralizePronouns).
+    facts: ['we did reverse a strng as a warmup. maya tried slicing first then wrote the for loop themselves, took them a few tries tho'],
+    activity: 'reverse a strng',
+    text: 'We did Reverse a String as a warmup. Maya tried slicing first and then wrote the for loop themselves. It took them a few tries.',
   },
   {
     heading: 'Plan for next week',
@@ -111,8 +115,9 @@ export function parseReview(reply: string): string[] {
   return [text.slice(0, 300)]
 }
 
-export const draftMessage =(student: string, heading: string, draft: string) =>
-  `Student: ${student}\nSection: ${heading}\nDRAFT:\n${draft}`
+/** The activity line names the activity as the draft writes it, so the model knows which words to leave alone. */
+export const draftMessage = (student: string, heading: string, draft: string, activity?: string) =>
+  `Student: ${student}\nSection: ${heading}\n${activity ? `Activity: ${activity}\n` : ''}DRAFT:\n${draft}`
 
 /**
  * The instructor's own text often says "his" or "she". The model copies it, then fails the pronoun check twice. So the
@@ -147,13 +152,48 @@ function editDistance(a: string, b: string): number {
 
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
 
-/** A typo fix may change a letter or two; anything bigger means the model rewrote the name. */
-const MAX_NAME_EDITS = 2
+/**
+ * A typo fix may change a letter or two; anything bigger means the model rewrote the name. Names are found in running
+ * text now (they are not quoted), so a short name gets less slack: "Maze" must not match "made".
+ */
+const maxNameEdits = (name: string) => (squash(name).length >= 8 ? 2 : squash(name).length >= 5 ? 1 : 0)
+const sameName = (a: string, name: string) => editDistance(squash(a), squash(name)) <= maxNameEdits(name)
 
-const activityNames = (facts: string[]) =>
-  facts.map((f) => /^Activity: "(.+)"$/.exec(f)?.[1]).filter((n): n is string => !!n)
+/** The activity names in a section's facts ("Activity: Pong Game"; older facts quoted the name). */
+export const activityNames = (facts: string[]) =>
+  facts
+    .map((f) => /^Activity: (.+)$/.exec(f)?.[1]?.replace(/^["“](.*)["”]$/, '$1').trim())
+    .filter((n): n is string => !!n)
 
 const quoted = (text: string) => [...text.matchAll(/["“]([^"”]+)["”]/g)].map((m) => m[1])
+
+const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu
+
+/**
+ * Finds an activity name in running text, allowing the same small typo either way, and returns it as the text spells
+ * it. Windows of one word fewer or more than the name cover a split or merged word ("Tic Tac Toe" / "TicTac Toe").
+ */
+export function findName(text: string, name: string): string | null {
+  const words = [...text.matchAll(WORD)]
+  const size = (name.match(WORD) ?? []).length
+  if (!size) return null
+  for (const n of [size, size - 1, size + 1]) {
+    if (n < 1) continue
+    for (let i = 0; i + n <= words.length; i++) {
+      const window = words.slice(i, i + n).map((m) => m[0]).join(' ')
+      if (sameName(window, name)) {
+        const start = words[i].index!
+        const last = words[i + n - 1]
+        return text.slice(start, last.index! + last[0].length)
+      }
+    }
+  }
+  return null
+}
+
+/** Polished text matches the template: an activity name the model quoted anyway loses its quotes. */
+export const unquoteNames = (text: string, names: string[]) =>
+  text.replace(/["“]([^"”]+)["”]/g, (m, inner: string) => (names.some((n) => sameName(inner, n)) ? inner : m))
 
 /** A line break of any kind starts a new paragraph: the note is rendered with one, and the instructor chose it. */
 const paragraphs = (s: string) => s.split(/\n+/).filter((p) => p.trim()).length
@@ -272,7 +312,7 @@ export function checkPolish(
   facts: string[],
   required: string[],
   /** Set when the instructor's own text is being edited: nothing may be put back that they took out. */
-  draft?: { text: string; knownTerms: string[]; student?: string },
+  draft?: { text: string; knownTerms: string[]; student?: string; activity?: string },
   /** The student's first name, which the model may use freely. */
   student = draft?.student ?? '',
 ): string[] {
@@ -309,17 +349,19 @@ export function checkPolish(
   const pronouns = [...new Set((out.match(GENDERED) ?? []).map((w) => w.toLowerCase()))]
   if (pronouns.length) problems.push(`it used gendered pronouns (${pronouns.join(', ')}); use the student's name instead`)
 
-  // Activity names may have an obvious typo fixed, but must not be reworded.
-  const names = draft ? quoted(draft.text) : activityNames(facts)
-  const inOutput = quoted(out)
-  for (const name of names) {
-    if (!inOutput.some((q) => editDistance(squash(q), squash(name)) <= MAX_NAME_EDITS)) {
-      problems.push(`it changed or dropped the activity name "${name}" (keep it in quotes, fixing at most a one or two letter typo)`)
+  // Activity names may have an obvious typo fixed, but must not be reworded or dropped. In a hand-edited section the
+  // name is required only if the instructor kept it, spelled as they wrote it; text they quoted must survive too.
+  const draftName = draft?.activity ? findName(draft.text, draft.activity) : null
+  const names = draft ? [...(draftName ? [draftName] : []), ...quoted(draft.text)] : activityNames(facts)
+  for (const name of new Set(names)) {
+    if (!findName(out, name)) {
+      problems.push(`it changed or dropped the activity name "${name}" (write it without quotes, fixing at most a one or two letter typo)`)
     }
   }
-  // For an edited draft, only text the instructor already put in quotes may be quoted.
+  // Quotes are only for text the source already quoted (an instructor's quote), never for new text.
+  const inOutput = quoted(out)
   const stray = inOutput.filter(
-    (q) => !names.some((n) => editDistance(squash(q), squash(n)) <= MAX_NAME_EDITS) && (draft || !squash(factText).includes(squash(q))),
+    (q) => !names.some((n) => sameName(q, n)) && (draft || !squash(factText).includes(squash(q))),
   )
   if (stray.length) problems.push(`it put text in quotes that is not an activity name: ${stray.map((q) => `"${q}"`).join(', ')}`)
 

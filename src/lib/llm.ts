@@ -1,7 +1,7 @@
 import type { MLCEngineInterface } from '@mlc-ai/web-llm'
 import {
-  checkPolish, DRAFT_EXAMPLES, DRAFT_SYSTEM, draftMessage, EXAMPLES, factsMessage, neutralizePronouns, paragraphStarts, parseReview,
-  restoreParagraphs, REVIEW_SYSTEM, reviewMessage, SYSTEM,
+  activityNames, checkPolish, DRAFT_EXAMPLES, DRAFT_SYSTEM, draftMessage, EXAMPLES, factsMessage, findName, neutralizePronouns,
+  paragraphStarts, parseReview, restoreParagraphs, REVIEW_SYSTEM, reviewMessage, SYSTEM, unquoteNames,
 } from './polish'
 
 /** Labels say what the choice means for the note and the download; the model name is secondary. */
@@ -115,6 +115,8 @@ export interface PolishInput {
   facts: string[]
   /** The instructor's own text for a hand-edited section; when set, it is lightly edited instead of rebuilt from facts. */
   draft?: string
+  /** The section's activity name from the lesson, so a hand-edited section's name is checked too. */
+  activity?: string
   /** All concept names in the lesson section; any the draft omits must stay out of the polished text. */
   knownTerms?: string[]
   /** Run a second, reviewing pass over the polished text. */
@@ -141,14 +143,16 @@ export async function polishSection(e: Pick<MLCEngineInterface, 'chat'>, input: 
   const plain = (s: string) => neutralizePronouns(s, input.student)
   const sentFacts = input.facts.map(plain)
   const sentDraft = input.draft && plain(input.draft)
+  // The activity as the draft spells it, if the instructor kept it in their text.
+  const draftActivity = (input.draft && input.activity && findName(input.draft, input.activity)) || undefined
   const messages: Message[] = sentDraft
     ? [
         { role: 'system', content: DRAFT_SYSTEM },
         ...DRAFT_EXAMPLES.flatMap<Message>((x) => [
-          { role: 'user', content: draftMessage(x.student, x.heading, x.facts[0]) },
+          { role: 'user', content: draftMessage(x.student, x.heading, x.facts[0], x.activity) },
           { role: 'assistant', content: x.text },
         ]),
-        { role: 'user', content: draftMessage(input.student, input.heading, sentDraft) },
+        { role: 'user', content: draftMessage(input.student, input.heading, sentDraft, draftActivity) },
       ]
     : [
         { role: 'system', content: SYSTEM },
@@ -175,11 +179,15 @@ export async function polishSection(e: Pick<MLCEngineInterface, 'chat'>, input: 
       .trim()
   }
 
-  const draft = input.draft ? { text: input.draft, knownTerms: input.knownTerms ?? [], student: input.student } : undefined
+  const draft = input.draft
+    ? { text: input.draft, knownTerms: input.knownTerms ?? [], student: input.student, activity: input.activity }
+    : undefined
   const check = (t: string) => checkPolish(t, input.facts, input.required, draft, input.student)
-  // Models fold paragraphs together; put the source's breaks back before judging the text.
+  // Models fold paragraphs together and sometimes quote the activity name; put the source's breaks back and take the
+  // quotes off (the template never quotes names) before judging the text.
   const starts = paragraphStarts(input.facts, input.draft)
-  const askNote = async (msgs: Message[]) => restoreParagraphs(await ask(msgs), starts)
+  const names = [...activityNames(input.facts), ...(draftActivity ? [draftActivity] : [])]
+  const askNote = async (msgs: Message[]) => restoreParagraphs(unquoteNames(await ask(msgs), names), starts)
 
   let text = await askNote(messages)
   let problems = check(text)

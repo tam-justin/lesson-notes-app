@@ -5,7 +5,7 @@ import {
   setModelId, setReviewEnabled, webgpuAvailable,
 } from '../lib/llm'
 import {
-  blankSections, requiredTerms, resolveNote, sectionFacts, toHtml, toPlain, unratedCount, type ResolvedSection,
+  activityName, blankSections, requiredTerms, resolveNote, sectionFacts, toHtml, toPlain, unratedCount, type ResolvedSection,
 } from '../lib/note'
 import type { Lesson, NoteEdit, Student } from '../types'
 import { Button, ConfirmDialog, Select, Textarea } from './ui'
@@ -160,6 +160,7 @@ export function NotePanel({
         const required = draft ? [] : known
         const result = await polishSection(engine, {
           student: student.firstName, heading: s.heading, facts, draft, knownTerms: known, required, modelId, review,
+          activity: activityName(lesson, s.heading),
         })
         if (result.ok) {
           edits[s.heading] = { text: result.text, baseline: s.generated }
