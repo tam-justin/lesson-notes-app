@@ -1,13 +1,14 @@
 import type { MLCEngineInterface } from '@mlc-ai/web-llm'
 import {
-  checkPolish, DRAFT_EXAMPLES, DRAFT_SYSTEM, draftMessage, EXAMPLES, factsMessage, neutralizePronouns, paragraphStarts, parseReview,
-  restoreParagraphs, REVIEW_SYSTEM, reviewMessage, SYSTEM,
+  activityNames, checkPolish, DRAFT_EXAMPLES, DRAFT_SYSTEM, draftMessage, EXAMPLES, factsMessage, findName, neutralizePronouns,
+  paragraphStarts, parseReview, restoreParagraphs, REVIEW_SYSTEM, reviewMessage, SYSTEM, unquoteNames,
 } from './polish'
 
+/** Labels say what the choice means for the note and the download; the model name is secondary. */
 export const MODELS = [
-  { id: 'Qwen3-8B-q4f16_1-MLC', label: 'Qwen3 8B, 5.7 GB' },
-  { id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC', label: 'Llama 3.1 8B, 5 GB' },
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Low memory (Qwen2.5 3B, 2.5 GB)' },
+  { id: 'Qwen3-8B-q4f16_1-MLC', label: 'Best quality · 5.7 GB download', short: 'Best quality', name: 'Qwen3 8B' },
+  { id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC', label: 'Good quality · 5 GB download', short: 'Good quality', name: 'Llama 3.1 8B' },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Smaller, less accurate · 2.5 GB', short: 'Smaller model', name: 'Qwen2.5 3B' },
 ] as const
 
 /** The default on a capable GPU, used until the user picks one. */
@@ -16,7 +17,7 @@ export const LOW_MEMORY_MODEL = MODELS[2].id
 
 /** Shown when the low-memory model is selected. */
 export const LOW_MEMORY_NOTE =
-  'The low-memory model is less accurate: it can drop verbs, reword activity names, or blur ratings. Read each section carefully before copying.'
+  'The smaller model is less accurate: it can drop verbs, reword activity names, or blur ratings. Read each section carefully before copying.'
 
 /** Qwen3 "thinks" aloud by default; the note must contain only the prose. */
 const needsThinkingOff = (modelId: string) => modelId.startsWith('Qwen3')
@@ -114,6 +115,8 @@ export interface PolishInput {
   facts: string[]
   /** The instructor's own text for a hand-edited section; when set, it is lightly edited instead of rebuilt from facts. */
   draft?: string
+  /** The section's activity name from the lesson, so a hand-edited section's name is checked too. */
+  activity?: string
   /** All concept names in the lesson section; any the draft omits must stay out of the polished text. */
   knownTerms?: string[]
   /** Run a second, reviewing pass over the polished text. */
@@ -140,14 +143,16 @@ export async function polishSection(e: Pick<MLCEngineInterface, 'chat'>, input: 
   const plain = (s: string) => neutralizePronouns(s, input.student)
   const sentFacts = input.facts.map(plain)
   const sentDraft = input.draft && plain(input.draft)
+  // The activity as the draft spells it, if the instructor kept it in their text.
+  const draftActivity = (input.draft && input.activity && findName(input.draft, input.activity)) || undefined
   const messages: Message[] = sentDraft
     ? [
         { role: 'system', content: DRAFT_SYSTEM },
         ...DRAFT_EXAMPLES.flatMap<Message>((x) => [
-          { role: 'user', content: draftMessage(x.student, x.heading, x.facts[0]) },
+          { role: 'user', content: draftMessage(x.student, x.heading, x.facts[0], x.activity) },
           { role: 'assistant', content: x.text },
         ]),
-        { role: 'user', content: draftMessage(input.student, input.heading, sentDraft) },
+        { role: 'user', content: draftMessage(input.student, input.heading, sentDraft, draftActivity) },
       ]
     : [
         { role: 'system', content: SYSTEM },
@@ -174,11 +179,15 @@ export async function polishSection(e: Pick<MLCEngineInterface, 'chat'>, input: 
       .trim()
   }
 
-  const draft = input.draft ? { text: input.draft, knownTerms: input.knownTerms ?? [], student: input.student } : undefined
+  const draft = input.draft
+    ? { text: input.draft, knownTerms: input.knownTerms ?? [], student: input.student, activity: input.activity }
+    : undefined
   const check = (t: string) => checkPolish(t, input.facts, input.required, draft, input.student)
-  // Models fold paragraphs together; put the source's breaks back before judging the text.
+  // Models fold paragraphs together and sometimes quote the activity name; put the source's breaks back and take the
+  // quotes off (the template never quotes names) before judging the text.
   const starts = paragraphStarts(input.facts, input.draft)
-  const askNote = async (msgs: Message[]) => restoreParagraphs(await ask(msgs), starts)
+  const names = [...activityNames(input.facts), ...(draftActivity ? [draftActivity] : [])]
+  const askNote = async (msgs: Message[]) => restoreParagraphs(unquoteNames(await ask(msgs), names), starts)
 
   let text = await askNote(messages)
   let problems = check(text)
@@ -186,7 +195,7 @@ export async function polishSection(e: Pick<MLCEngineInterface, 'chat'>, input: 
     text = await askNote([
       ...messages,
       { role: 'assistant', content: text },
-      { role: 'user', content: `That was rejected: ${problems.join('; ')}. Rewrite it following every rule. Output only the note text.` },
+      { role: 'user', content: `That was rejected:\n${problems.map((p, i) => `${i + 1}. ${p}`).join('\n')}\nRewrite it following every rule. Output only the note text.` },
     ])
     problems = check(text)
   }

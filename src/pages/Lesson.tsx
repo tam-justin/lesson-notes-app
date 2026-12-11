@@ -1,7 +1,6 @@
-import { ArrowLeft, Check, Lock, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Lock, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ActivitySection } from '../components/ActivitySection'
-import { JotRail } from '../components/JotRail'
 import { NotePanel } from '../components/NotePanel'
 import { NoteSummary } from '../components/NoteSummary'
 import { ProjectDialog } from '../components/ProjectDialog'
@@ -18,16 +17,33 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
   const student = data.students.find((s) => s.id === lesson?.studentId)
   const [newProject, setNewProject] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [editMeta, setEditMeta] = useState(false)
   usePageTitle(lesson && student ? `${student.firstName} · Lesson ${fmtDate(lesson.date)}${view === 'note' ? ' · Note' : ''}` : 'Lesson')
 
   if (!lesson || !student)
-    return <EmptyState title="Lesson not found" body="It may have been deleted." action={<Button onClick={() => navigate('/')}>Back to dashboard</Button>} />
+    return <EmptyState title="Lesson not found" body="It may have been deleted." action={<Button onClick={() => navigate('/')}>Back to Today</Button>} />
 
   const patch = (p: Partial<Lesson>) => updateLesson(id, p)
   const projects = data.projects.filter((p) => p.studentId === student.id && (p.status === 'active' || p.id === lesson.projectId))
-  const previous = data.lessons
-    .filter((l) => l.studentId === student.id && l.id !== id && l.date <= lesson.date && l.nextPlan.trim())
-    .sort((a, b) => b.date.localeCompare(a.date))[0]
+  const earlier = data.lessons
+    .filter((l) => l.studentId === student.id && l.id !== id && (l.date < lesson.date || (l.date === lesson.date && l.startedAt < lesson.startedAt)))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt)
+  const previous = earlier.find((l) => l.nextPlan.trim())
+  // Last week's concepts, per section, to repeat with one tap.
+  // The latest earlier lesson that has concepts, so one opened by mistake and left empty doesn't hide them.
+  const last = earlier.find((l) => l.warmup.concepts.length + l.main.concepts.length > 0)
+  const lastWeek = (a: 'warmup' | 'main') => last?.[a].concepts.map((c) => c.name) ?? []
+  const project = data.projects.find((p) => p.id === lesson.projectId)
+  const projectLabel = project ? `${project.name}${project.language ? ` (${project.language})` : ''}` : 'No project'
+
+  const usePlan = () => {
+    if (!previous) return
+    // The plan is free text that can run to several lines; an activity name is one line, so take the first.
+    const plan = previous.nextPlan.trim().split(/\r?\n/)[0].trim()
+    patch({ main: { ...lesson.main, name: plan[0].toUpperCase() + plan.slice(1) } })
+    // The button goes away once used, so put focus on the field it filled.
+    requestAnimationFrame(() => document.getElementById('main-activity-name')?.focus())
+  }
 
   const deleteButton = (
     <div className="border-t border-line pt-4">
@@ -47,34 +63,51 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
       <a href={`#/students/${student.id}`} className="mb-1 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-fg md:min-h-0 md:mb-3">
         <ArrowLeft size={14} /> {student.firstName}
       </a>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Lesson with {student.firstName}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {fmtDate(lesson.date)} · <span className="font-mono">Saved {clock(saved.at)} · stored on this device</span>
-          </p>
+      <div className="mb-5">
+        <h1 tabIndex={-1} className="text-3xl font-bold outline-none">Lesson with {student.firstName}</h1>
+        {/* Date and project read as one line; the controls only appear when asked for. */}
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+          <span>{fmtDate(lesson.date)}</span>
+          <span aria-hidden>·</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{projectLabel}</span>
+          <button
+            type="button"
+            aria-expanded={editMeta}
+            aria-controls="lesson-meta"
+            aria-label={editMeta ? 'Done editing date and project' : 'Edit date and project'}
+            onClick={() => setEditMeta((o) => !o)}
+            className="-mx-1 inline-flex min-h-11 items-center gap-1 rounded-sm px-1 font-semibold text-fg underline-offset-4 hover:underline md:min-h-8"
+          >
+            <Pencil size={13} aria-hidden />
+            {editMeta ? 'Done' : 'Edit'}
+          </button>
+          {/* Every edit saves on its own; the time is there on hover for anyone who wants it. */}
+          <span title={`Saved at ${clock(saved.at)}`} className="inline-flex items-center gap-1 sm:ml-auto">
+            <Check size={14} aria-hidden /> Saved
+          </span>
         </div>
-        <div className="grid w-full grid-cols-2 items-end gap-2 sm:flex sm:w-auto sm:max-w-full sm:min-w-0">
-          <label className="col-span-2 block min-w-0 sm:col-span-1">
-            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.06em] text-muted">Project</span>
-            <Select
-              aria-label="Project"
-              className="sm:w-auto sm:min-w-48 sm:max-w-full"
-              value={lesson.projectId ?? ''}
-              onChange={(e) => (e.target.value === '__new' ? setNewProject(true) : patch({ projectId: e.target.value || null }))}
-            >
-              <option value="">No project</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}{p.language ? ` (${p.language})` : ''}</option>
-              ))}
-              <option value="__new">＋ Add project…</option>
-            </Select>
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.06em] text-muted">Date</span>
-            <Input type="date" aria-label="Lesson date" value={lesson.date} onChange={(e) => e.target.value && patch({ date: e.target.value })} className="sm:w-auto" />
-          </label>
-        </div>
+        {editMeta && (
+          <div id="lesson-meta" className="enter mt-3 grid grid-cols-[minmax(0,1fr)] gap-2 sm:flex sm:flex-wrap sm:items-end">
+            <label className="block min-w-0">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.06em] text-muted">Project</span>
+              <Select
+                className="sm:w-auto sm:min-w-48 sm:max-w-full"
+                value={lesson.projectId ?? ''}
+                onChange={(e) => (e.target.value === '__new' ? setNewProject(true) : patch({ projectId: e.target.value || null }))}
+              >
+                <option value="">No project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}{p.language ? ` (${p.language})` : ''}</option>
+                ))}
+                <option value="__new">＋ Add project…</option>
+              </Select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.06em] text-muted">Date</span>
+              <Input type="date" value={lesson.date} onChange={(e) => e.target.value && patch({ date: e.target.value })} className="sm:w-auto" />
+            </label>
+          </div>
+        )}
       </div>
 
       <nav aria-label="Lesson views" className="mb-6 flex items-center gap-1 border-b border-line">
@@ -99,9 +132,15 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
       ) : (
         <>
           {previous && (
-            <p className="mb-4 rounded-md border border-line bg-surface px-4 py-3 text-sm">
-              <span className="font-semibold">Last plan ({fmtDate(previous.date)}):</span> {previous.nextPlan}
-            </p>
+            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-line bg-surface px-4 py-3 text-sm">
+              <p className="min-w-0 flex-1 basis-64">
+                <span className="font-semibold">Last plan ({fmtDate(previous.date)}):</span> {previous.nextPlan}
+              </p>
+              {/* Only while the main activity is unnamed, so it never overwrites what was typed. */}
+              {!lesson.main.name.trim() && (
+                <Button onClick={usePlan}>Use as main activity</Button>
+              )}
+            </div>
           )}
           <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
             <div className="space-y-6">
@@ -110,15 +149,17 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                 title="Warmup"
                 activity={lesson.warmup}
                 onChange={(warmup) => patch({ warmup })}
+                lastWeek={lastWeek('warmup')}
                 namePlaceholder="e.g. Fix the broken maze script"
                 detailsLabel="How did it go?"
                 detailsPlaceholder="Did they struggle or breeze through? Anything notable."
               />
               <ActivitySection
-                id="main"
+                id="main-activity"
                 title="Main activity"
                 activity={lesson.main}
                 onChange={(main) => patch({ main })}
+                lastWeek={lastWeek('main')}
                 namePlaceholder="e.g. Add enemy spawning to the game"
                 detailsLabel="Progress and struggles"
                 detailsPlaceholder="What progress was made? Which parts were hard?"
@@ -134,18 +175,18 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                   value={lesson.privateNotes}
                   aria-labelledby="private"
                   placeholder="Behavior, handoff notes for another instructor, things to review (optional)"
-                  className="!border-private-line !bg-private-bg !text-private-fg placeholder:!text-private-fg focus-visible:!outline-private-fg"
+                  className="!border-private-line-strong !bg-private-bg !text-private-fg placeholder:!text-private-muted focus-visible:!outline-private-fg"
                   onChange={(e) => patch({ privateNotes: e.target.value })}
                 />
               </section>
-              {deleteButton}
             </div>
-            {/* On phones the jots come first (the in-lesson action) and the note summary last; from lg up both sit in a sticky rail. */}
-            <aside aria-label="Quick capture and note" className="contents lg:sticky lg:top-6 lg:block lg:space-y-4 lg:self-start">
-              <div className="max-lg:order-first"><JotRail lesson={lesson} patch={patch} /></div>
+            {/* After the form in the DOM and on screen: on phones it follows the form, from lg up it is a sticky rail. */}
+            <aside aria-label="Note so far" className="lg:sticky lg:top-6 lg:self-start">
               <NoteSummary student={student} lesson={lesson} />
             </aside>
           </div>
+          {/* After everything, including the note summary that follows the form on phones. */}
+          <div className="mt-6">{deleteButton}</div>
         </>
       )}
 
@@ -153,7 +194,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="Delete this lesson?"
-        description="The lesson and its note are removed. This can't be undone."
+        description="The lesson and its note are removed. This can’t be undone."
         confirmLabel="Delete lesson"
         onConfirm={() => {
           deleteLesson(id)

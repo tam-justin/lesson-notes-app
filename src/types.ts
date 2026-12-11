@@ -10,7 +10,8 @@ export const RATING_LABELS: Record<Rating, string> = {
 export interface ConceptEntry {
   id: string
   name: string
-  rating: Rating
+  /** Missing until the instructor rates it; an unrated concept stays out of the note. */
+  rating?: Rating
   comment: string
 }
 
@@ -41,6 +42,8 @@ export interface Lesson {
   id: string
   studentId: string
   projectId: string | null
+  /** The project the lesson was created with, so a lesson whose project was changed on purpose is never auto-discarded. */
+  createdProjectId?: string | null
   date: string
   startedAt: number
   warmup: Activity

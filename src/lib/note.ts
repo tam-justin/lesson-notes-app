@@ -49,32 +49,37 @@ const VERB_FIRST = /^(\w+ed|got|had|made|ran|wrote|took|found|did|forgot|kept|kn
 
 /**
  * A comment is the instructor's fragment. One that starts with a verb ("forgot to reset the index") gets the student
- * as its subject; anything else ("indexing was tricky") stands on its own after "Regarding <concept>,".
+ * as its subject; anything else ("indexing was tricky") stands on its own after "With <concept>,".
  */
 function commentSentence(first: string, concept: string, text: string) {
   const end = /[.!?]$/.test(text) ? '' : '.'
   if (VERB_FIRST.test(text)) return `With ${concept}, ${first} ${text[0].toLowerCase()}${text.slice(1)}${end}`
   const keep = text.split(/\s/)[0] === first || /^[A-Z]{2,}|^I\b/.test(text)
-  return `Regarding ${concept}, ${keep ? text : text[0].toLowerCase() + text.slice(1)}${end}`
+  return `With ${concept}, ${keep ? text : text[0].toLowerCase() + text.slice(1)}${end}`
 }
+
+/** A concept joins the note once it is rated; until then the instructor has not said how it went. */
+const rated = (concepts: ConceptEntry[]) => concepts.filter((c) => c.rating)
 
 /** What an activity says, in one place: both the template note and the AI's facts are built from this. */
 function activityParts(first: string, a: Activity) {
+  const concepts = rated(a.concepts)
   return {
     name: a.name.trim(),
-    concepts: a.concepts.map((c) => c.name),
-    rating: ratingSentence(first, a.concepts),
-    comments: a.concepts.filter((c) => c.comment.trim()).map((c) => ({ concept: c.name, text: c.comment.trim() })),
+    concepts: concepts.map((c) => c.name),
+    rating: ratingSentence(first, concepts),
+    comments: concepts.filter((c) => c.comment.trim()).map((c) => ({ concept: c.name, text: c.comment.trim() })),
     details: a.details.trim(),
   }
 }
 
 function activityText(first: string, a: Activity, lead: string) {
   const p = activityParts(first, a)
-  // Every concept carries a rating, so the rating sentences already name them all.
+  // Every concept in the note carries a rating, so the rating sentences already name them all.
   const summary = [
-    p.name && `${lead} "${p.name}".`,
-    ...ratingSentences(first, a.concepts),
+    // No quotes around the activity name: in a note to a parent they read as scare quotes.
+    p.name && sentence(`${lead} ${p.name}`),
+    ...ratingSentences(first, rated(a.concepts)),
     ...p.comments.map((c) => commentSentence(first, c.concept, c.text)),
   ]
     .filter(Boolean)
@@ -89,7 +94,7 @@ export function sectionFacts(student: Pick<Student, 'firstName'>, lesson: Lesson
   }
   const p = activityParts(student.firstName, heading === 'Warmup' ? lesson.warmup : lesson.main)
   return [
-    p.name && `Activity: "${p.name}"`,
+    p.name && `Activity: ${p.name}`,
     p.concepts.length && `Concepts covered: ${list(p.concepts)}`,
     p.rating,
     ...p.comments.map((c) => `About ${c.concept}: ${c.text}`),
@@ -97,12 +102,20 @@ export function sectionFacts(student: Pick<Student, 'firstName'>, lesson: Lesson
   ].filter((f): f is string => typeof f === 'string' && f !== '')
 }
 
+/** The activity a section is about, as typed on the lesson. */
+export const activityName = (lesson: Lesson, heading: string) =>
+  heading === 'Warmup' ? lesson.warmup.name.trim() : heading === 'Main activity' ? lesson.main.name.trim() : ''
+
 /** Concept names that must appear in a polished version of the section. */
 export function requiredTerms(lesson: Lesson, heading: string): string[] {
-  if (heading === 'Warmup') return lesson.warmup.concepts.map((c) => c.name)
-  if (heading === 'Main activity') return lesson.main.concepts.map((c) => c.name)
+  if (heading === 'Warmup') return rated(lesson.warmup.concepts).map((c) => c.name)
+  if (heading === 'Main activity') return rated(lesson.main.concepts).map((c) => c.name)
   return []
 }
+
+/** Concepts added to the lesson but not rated yet, so not in the note. */
+export const unratedCount = (lesson: Lesson) =>
+  [...lesson.warmup.concepts, ...lesson.main.concepts].filter((c) => !c.rating).length
 
 export function templateNote(student: Pick<Student, 'firstName'>, lesson: Lesson): NoteSection[] {
   const first = student.firstName
@@ -122,6 +135,27 @@ export interface ResolvedSection extends NoteSection {
   stale: boolean
 }
 
+/**
+ * The template once quoted the activity name ('We started with "Maze".') and introduced comments with "Regarding".
+ * Used only to compare: a baseline saved in that wording still counts as current when upgrading it gives exactly
+ * today's generated text. Stored baselines are never rewritten, because the same words can be the instructor's own.
+ */
+export const upgradeBaseline = (b: string) => {
+  // Only the template's own first paragraph changed; the instructor's notes after the blank line are left as written.
+  const cut = b.indexOf('\n\n')
+  const head = cut === -1 ? b : b.slice(0, cut)
+  const tail = cut === -1 ? '' : b.slice(cut)
+  return (
+    head
+      .replace(/^(We started with|Our main activity was) "(.*?)"\.(?=\s|$)/, (_, lead: string, name: string) =>
+        `${lead} ${name}${/[.!?]$/.test(name) ? '' : '.'}`)
+      .replace(/(^|[.!?]\s+)Regarding (?=[^,]+,)/g, '$1With ') + tail
+  )
+}
+
+const isStale = (baseline: string, generated: string) =>
+  baseline !== generated && upgradeBaseline(baseline) !== generated
+
 /** The live note: generated text, except where the user has overridden a section. */
 export function resolveNote(student: Pick<Student, 'firstName'>, lesson: Lesson): ResolvedSection[] {
   return templateNote(student, lesson).map(({ heading, body: generated }) => {
@@ -131,7 +165,7 @@ export function resolveNote(student: Pick<Student, 'firstName'>, lesson: Lesson)
       body: edit ? edit.text : generated,
       generated,
       edited: !!edit,
-      stale: !!edit && edit.baseline !== generated,
+      stale: !!edit && isStale(edit.baseline, generated),
     }
   })
 }

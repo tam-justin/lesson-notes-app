@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { migrate } from './migrate'
+import { resolveNote, upgradeBaseline } from './note'
 
 const v1Lesson = (over: object = {}) => ({
   id: 'l1', studentId: 's1', date: '2026-10-01', startedAt: 0,
@@ -51,5 +52,52 @@ describe('migrate', () => {
     expect(migrate(v2).theme).toBe('dark')
     expect(migrate(null).students).toEqual([])
     expect(migrate('nope').lessons).toEqual([])
+  })
+
+  it('brings note baselines saved under the old template wording up to date, so edits are not all marked stale', () => {
+    const old = 'Our main activity was "Maze". Riley worked independently on loops. Regarding loops, indexing was tricky.'
+    const data = migrate({
+      version: 2,
+      students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }],
+      projects: [],
+      lessons: [{
+        ...v1Lesson(), note: undefined,
+        main: { name: 'Maze', concepts: [{ id: 'c', name: 'loops', rating: 3, comment: 'indexing was tricky' }], details: '' },
+        noteEdits: { 'Main activity': { text: 'My own words about Maze.', baseline: old } },
+      }],
+    })
+    const main = resolveNote({ firstName: 'Riley' }, data.lessons[0])[1]
+    expect(main.stale).toBe(false)
+    expect(main.body).toBe('My own words about Maze.')
+  })
+
+  it('keeps the stored baseline as saved', () => {
+    const old = 'Our main activity was "Maze". Regarding loops, ok.'
+    const data = migrate({
+      version: 2, students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }], projects: [],
+      lessons: [{ ...v1Lesson(), note: undefined, noteEdits: { 'Main activity': { text: 'x', baseline: old } } }],
+    })
+    expect(data.lessons[0].noteEdits['Main activity'].baseline).toBe(old)
+  })
+
+  it('does not mark a section stale when the instructor writes "Regarding" in today\'s wording', () => {
+    const lesson = {
+      ...v1Lesson(), note: undefined, nextPlan: 'Regarding the boss level, add a health bar.',
+    }
+    const data = migrate({ version: 2, students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }], projects: [], lessons: [lesson] })
+    const plan = resolveNote({ firstName: 'Riley' }, data.lessons[0])[2]
+    const edited = { ...data.lessons[0], noteEdits: { [plan.heading]: { text: 'Mine.', baseline: plan.generated } } }
+    const reloaded = migrate({ ...data, lessons: [edited] })
+    expect(resolveNote({ firstName: 'Riley' }, reloaded.lessons[0])[2].stale).toBe(false)
+  })
+
+  it('rewrites only the old wording of a baseline', () => {
+    expect(upgradeBaseline('We started with "Go!". Fine.')).toBe('We started with Go! Fine.')
+    expect(upgradeBaseline('We started with Maze. Regarding loops, ok.')).toBe('We started with Maze. With loops, ok.')
+    // The instructor's notes after the blank line are theirs, so "Regarding" there stays.
+    expect(upgradeBaseline('We started with "Maze".\n\nRegarding the boss level, add a health bar.'))
+      .toBe('We started with Maze.\n\nRegarding the boss level, add a health bar.')
+    const current = 'Our main activity was Maze. With loops, Riley was "stuck" at first.'
+    expect(upgradeBaseline(current)).toBe(current)
   })
 })

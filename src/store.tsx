@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { today, uid } from './lib/ids'
 import { EMPTY, migrate } from './lib/migrate'
+import { isUntouchedLesson } from './lib/lesson'
 import { defaultProjectId } from './lib/projects'
 import type { Activity, AppData, Lesson, Project, Student, Theme } from './types'
 
@@ -39,6 +40,8 @@ interface Store {
   createLesson: (studentId: string, projectId?: string | null) => string
   updateLesson: (id: string, patch: Partial<Lesson>) => void
   deleteLesson: (id: string) => void
+  /** Removes the lesson only if it is empty and still as created (checked against the latest data). */
+  discardIfEmpty: (id: string) => void
   setTheme: (t: Theme) => void
   importData: (d: unknown) => void
   markBackup: () => void
@@ -109,7 +112,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const dark = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
       const t = data.theme === 'system' ? (dark.matches ? 'dark' : 'light') : data.theme
-      document.documentElement.dataset.theme = t
+      const root = document.documentElement
+      if (root.dataset.theme === t) return
+      // Swap the palette with transitions off, then turn them back on once the new colors have been applied.
+      root.dataset.themeSwitching = ''
+      root.dataset.theme = t
+      void getComputedStyle(root).color
+      // rAF does not run in a background tab (the system theme can change there), so a timer clears it regardless.
+      const done = () => delete root.dataset.themeSwitching
+      requestAnimationFrame(done)
+      window.setTimeout(done, 100)
     }
     apply()
     dark.addEventListener('change', apply)
@@ -152,17 +164,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({
       ...d,
       projects: d.projects.filter((p) => p.id !== id),
-      lessons: d.lessons.map((l) => (l.projectId === id ? { ...l, projectId: null } : l)),
+      lessons: d.lessons.map((l) => ({
+        ...l,
+        projectId: l.projectId === id ? null : l.projectId,
+        ...(l.createdProjectId === id ? { createdProjectId: null } : {}),
+      })),
     }))
   }, [])
 
   const createLesson: Store['createLesson'] = useCallback((studentId, projectId) => {
     const id = uid()
     setData((d) => {
+      const initial = projectId === undefined ? defaultProjectId(d, studentId) : projectId
       const lesson: Lesson = {
         id,
         studentId,
-        projectId: projectId === undefined ? defaultProjectId(d, studentId) : projectId,
+        projectId: initial,
+        createdProjectId: initial,
         date: today(),
         startedAt: Date.now(),
         warmup: blankActivity(),
@@ -186,6 +204,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, lessons: d.lessons.filter((l) => l.id !== id) }))
   }, [])
 
+  const discardIfEmpty = useCallback((id: string) => {
+    setData((d) => (d.lessons.some((l) => l.id === id && isUntouchedLesson(l)) ? { ...d, lessons: d.lessons.filter((l) => l.id !== id) } : d))
+  }, [])
+
   const setTheme = useCallback((theme: Theme) => setData((d) => ({ ...d, theme })), [])
   const importData = useCallback((incoming: unknown) => setData(migrate(incoming)), [])
   const markBackup = useCallback(() => setData((d) => ({ ...d, lastBackup: Date.now() })), [])
@@ -193,11 +215,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       data, addStudent, updateStudent, deleteStudent, addProject, updateProject, deleteProject,
-      createLesson, updateLesson, deleteLesson, setTheme, importData, markBackup, saved,
+      createLesson, updateLesson, deleteLesson, discardIfEmpty, setTheme, importData, markBackup, saved,
     }),
     [
       data, addStudent, updateStudent, deleteStudent, addProject, updateProject, deleteProject,
-      createLesson, updateLesson, deleteLesson, setTheme, importData, markBackup, saved,
+      createLesson, updateLesson, deleteLesson, discardIfEmpty, setTheme, importData, markBackup, saved,
     ],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

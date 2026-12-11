@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -6,21 +6,35 @@ import { StoreProvider } from '../store'
 import type { ConceptEntry } from '../types'
 import { ConceptEditor } from './ConceptEditor'
 
-function Harness({ onChange }: { onChange?: (c: ConceptEntry[]) => void }) {
+function Harness({ onChange, lastWeek }: { onChange?: (c: ConceptEntry[]) => void; lastWeek?: string[] }) {
   const [c, setC] = useState<ConceptEntry[]>([])
   return (
     <StoreProvider>
-      <ConceptEditor label="Concepts" concepts={c} onChange={(n) => (setC(n), onChange?.(n))} />
+      <ConceptEditor section="Warmup" concepts={c} lastWeek={lastWeek} onChange={(n) => (setC(n), onChange?.(n))} />
     </StoreProvider>
   )
 }
 
 describe('ConceptEditor', () => {
-  it('adds a concept on Enter with a default Independent rating', async () => {
-    render(<Harness />)
-    await userEvent.type(screen.getByPlaceholderText(/Add a concept/), 'for loops{Enter}')
+  it('adds a concept on Enter, unrated until a rating is picked', async () => {
+    let latest: ConceptEntry[] = []
+    render(<Harness onChange={(c) => (latest = c)} />)
+    await userEvent.type(screen.getByLabelText('Warmup Concepts'), 'for loops{Enter}')
     expect(screen.getByText('for loops')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /Independent/ })).toBeChecked()
+    expect(screen.getByText('Not rated yet')).toBeInTheDocument()
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+    expect(latest[0].rating).toBeUndefined()
+    // The group still has a tab stop with nothing checked.
+    expect(screen.getByRole('radio', { name: /Struggled/ })).toHaveAttribute('tabindex', '0')
+
+    await userEvent.click(screen.getByRole('radio', { name: /Independent/ }))
+    expect(latest[0].rating).toBe(3)
+    expect(screen.queryByText('Not rated yet')).not.toBeInTheDocument()
+  })
+
+  it('labels the concept box with its section', () => {
+    render(<Harness />)
+    expect(screen.getByLabelText(/Warmup concepts/i)).toHaveAttribute('placeholder', expect.stringMatching(/Add a concept/))
   })
 
   it('ignores blank input', async () => {
@@ -29,10 +43,75 @@ describe('ConceptEditor', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
+  it('hides the detail box behind Add detail, and keeps it open once it has text', async () => {
+    render(<Harness />)
+    await userEvent.type(screen.getByPlaceholderText(/Add a concept/), 'lists{Enter}')
+    expect(screen.queryByLabelText('Detail for lists')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add detail for lists' }))
+    const detail = screen.getByLabelText('Detail for lists')
+    await waitFor(() => expect(detail).toHaveFocus())
+    // Left empty, it folds back into the button.
+    await userEvent.tab()
+    expect(screen.queryByLabelText('Detail for lists')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add detail for lists' }))
+    await userEvent.type(screen.getByLabelText('Detail for lists'), 'index errors')
+    await userEvent.tab()
+    expect(screen.getByLabelText('Detail for lists')).toHaveValue('index errors')
+    expect(screen.queryByRole('button', { name: 'Add detail for lists' })).not.toBeInTheDocument()
+  })
+
+  it('offers last week’s concepts as chips that add them unrated', async () => {
+    let latest: ConceptEntry[] = []
+    render(<Harness lastWeek={['loops', 'lists']} onChange={(c) => (latest = c)} />)
+    const chips = screen.getByRole('group', { name: /Repeat last week’s warmup concepts/ })
+    await userEvent.click(within(chips).getByRole('button', { name: 'Add loops' }))
+    expect(latest).toEqual([expect.objectContaining({ name: 'loops', comment: '' })])
+    expect(latest[0].rating).toBeUndefined()
+    // A chip goes once its concept is in the list, and the row goes with the last one.
+    expect(within(chips).queryByRole('button', { name: 'Add loops' })).not.toBeInTheDocument()
+    await userEvent.type(screen.getByPlaceholderText(/Add a concept/), 'Lists{Enter}')
+    expect(screen.queryByRole('group', { name: /Repeat last week/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps a saved detail box open while you clear it to retype', async () => {
+    function Seeded() {
+      const [c, setC] = useState<ConceptEntry[]>([{ id: 'x', name: 'lists', rating: 2, comment: 'index errors' }])
+      return (
+        <StoreProvider>
+          <ConceptEditor section="Warmup" concepts={c} onChange={setC} />
+        </StoreProvider>
+      )
+    }
+    render(<Seeded />)
+    const detail = screen.getByLabelText('Detail for lists')
+    await userEvent.clear(detail)
+    expect(detail).toBeInTheDocument()
+    expect(detail).toHaveFocus()
+    await userEvent.type(detail, 'off by one')
+    expect(screen.getByLabelText('Detail for lists')).toHaveValue('off by one')
+  })
+
+  it('shows one chip for a concept that last week had in two cases', () => {
+    render(<Harness lastWeek={['Loops', 'loops']} />)
+    expect(within(screen.getByRole('group', { name: /Repeat last week/ })).getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('keeps a half-typed name when a last-week chip is tapped', async () => {
+    render(<Harness lastWeek={['loops']} />)
+    const input = screen.getByPlaceholderText(/Add a concept/)
+    await userEvent.type(input, 'recur')
+    await userEvent.click(screen.getByRole('button', { name: 'Add loops' }))
+    expect(screen.getByText('loops')).toBeInTheDocument()
+    expect(input).toHaveValue('recur')
+  })
+
   it('uses a wrapping, auto-sizing box for the detail, and keeps it on one logical line', async () => {
     let latest: ConceptEntry[] = []
     render(<Harness onChange={(c) => (latest = c)} />)
     await userEvent.type(screen.getByPlaceholderText(/Add a concept/), 'lists{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Add detail for lists' }))
     const detail = screen.getByLabelText('Detail for lists')
     expect(detail.tagName).toBe('TEXTAREA')
     await userEvent.type(detail, 'first part{Enter}second part')
@@ -44,9 +123,30 @@ describe('ConceptEditor', () => {
     render(<Harness onChange={(c) => (latest = c)} />)
     await userEvent.type(screen.getByPlaceholderText(/Add a concept/), 'lists{Enter}')
     await userEvent.click(screen.getByRole('radio', { name: /Struggled/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add detail for lists' }))
     await userEvent.type(screen.getByLabelText('Detail for lists'), 'index errors')
     expect(latest[0]).toMatchObject({ name: 'lists', rating: 1, comment: 'index errors' })
     await userEvent.click(screen.getByRole('button', { name: 'Remove lists' }))
     expect(latest).toHaveLength(0)
+  })
+
+  it('removes straight away and offers Undo, which puts the concept back in place', async () => {
+    let latest: ConceptEntry[] = []
+    render(<Harness onChange={(c) => (latest = c)} />)
+    const input = screen.getByPlaceholderText(/Add a concept/)
+    for (const n of ['loops', 'lists', 'events']) await userEvent.type(input, `${n}{Enter}`)
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'How lists went' })).getByRole('radio', { name: /Struggled/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add detail for lists' }))
+    await userEvent.type(screen.getByLabelText('Detail for lists'), 'off by one')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove lists' }))
+    expect(latest.map((c) => c.name)).toEqual(['loops', 'events'])
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('lists removed.')
+
+    await userEvent.click(within(status).getByRole('button', { name: 'Undo' }))
+    expect(latest.map((c) => c.name)).toEqual(['loops', 'lists', 'events'])
+    expect(latest[1]).toMatchObject({ rating: 1, comment: 'off by one' })
+    expect(status).toBeEmptyDOMElement()
   })
 })

@@ -19,9 +19,15 @@ function byId<T extends { id: string }>(items: T[]): T[] {
   return items.filter((i) => i.id && !seen.has(i.id) && !!seen.add(i.id))
 }
 
+// A missing rating means "not rated yet"; any other unknown value is damage and falls back to Independent.
+const rating = (v: unknown): Rating | undefined => (v === undefined || v === null ? undefined : isRating(v) ? v : 3)
+
 const concepts = (v: unknown): ConceptEntry[] =>
   records(v)
-    .map((c) => ({ id: str(c.id) || uid(), name: str(c.name), rating: isRating(c.rating) ? c.rating : (3 as Rating), comment: str(c.comment) }))
+    .map((c): ConceptEntry => {
+      const r = rating(c.rating)
+      return { id: str(c.id) || uid(), name: str(c.name), ...(r ? { rating: r } : {}), comment: str(c.comment) }
+    })
     .filter((c) => c.name.trim())
 
 const activity = (v: unknown): Activity => {
@@ -31,6 +37,13 @@ const activity = (v: unknown): Activity => {
 
 const jots = (v: unknown): Jot[] =>
   records(v).map((j) => ({ id: str(j.id) || uid(), at: num(j.at, 0), text: str(j.text) })).filter((j) => j.text)
+
+/** Appends old quick jots to a lesson's private notes as a list, oldest first. */
+const withJots = (notes: string, list: Jot[]) => {
+  if (!list.length) return notes
+  const lines = [...list].sort((a, b) => a.at - b.at).map((j) => `- ${j.text}`)
+  return [notes.trim(), `Quick jots:\n${lines.join('\n')}`].filter(Boolean).join('\n\n')
+}
 
 const noteEdits = (v: unknown): Record<string, NoteEdit> => {
   const out: Record<string, NoteEdit> = {}
@@ -72,18 +85,22 @@ function sanitize(raw: Obj): AppData {
     records(raw.lessons)
       .map((l): Lesson => {
         const studentId = str(l.studentId)
-        const projectId = str(l.projectId)
+        const own = (v: unknown) => (projectStudent.get(str(v)) === studentId ? str(v) : null)
+        const old = jots(l.jots)
         return {
           id: str(l.id),
           studentId,
-          projectId: projectStudent.get(projectId) === studentId ? projectId : null,
+          projectId: own(l.projectId),
+          // Absent on lessons made before it was recorded; they are then never discarded automatically.
+          ...('createdProjectId' in l ? { createdProjectId: own(l.createdProjectId) } : {}),
           date: /^\d{4}-\d{2}-\d{2}$/.test(str(l.date)) ? str(l.date) : today(),
           startedAt: num(l.startedAt, 0),
           warmup: activity(l.warmup),
           main: activity(l.main),
           nextPlan: str(l.nextPlan),
-          privateNotes: str(l.privateNotes),
-          jots: jots(l.jots),
+          privateNotes: withJots(str(l.privateNotes), old),
+          // Quick jots are no longer shown, so their text moves into Private notes (never in the parent note).
+          jots: [],
           noteEdits: noteEdits(l.noteEdits),
           noteWritten: l.noteWritten === true,
         }

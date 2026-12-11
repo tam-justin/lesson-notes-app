@@ -56,6 +56,32 @@ describe('store', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
+  it('clears the theme-switch flag even when animation frames do not run (a background tab)', () => {
+    vi.useFakeTimers()
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    try {
+      const { result } = setup()
+      act(() => result.current.setTheme('light'))
+      act(() => result.current.setTheme('dark'))
+      expect(document.documentElement.dataset.themeSwitching).toBe('')
+      act(() => vi.advanceTimersByTime(200))
+      expect(document.documentElement.dataset.themeSwitching).toBeUndefined()
+    } finally {
+      raf.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('turns transitions off for the frame the theme changes in, then back on', async () => {
+    const { result } = setup()
+    act(() => result.current.setTheme('light'))
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))))
+    act(() => result.current.setTheme('dark'))
+    expect(document.documentElement.dataset.themeSwitching).toBe('')
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))))
+    expect(document.documentElement.dataset.themeSwitching).toBeUndefined()
+  })
+
   it('survives corrupt storage', () => {
     localStorage.setItem('lesson-notes:v1', '{not json')
     expect(setup().result.current.data.students).toEqual([])

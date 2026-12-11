@@ -38,8 +38,8 @@ export function SettingsPage() {
       // Clean it up front so the counts below describe what will actually be restored.
       setMsg('')
       setPending(migrate(raw))
-    } catch (e) {
-      setMsg(`Could not import: ${e instanceof Error ? e.message : 'invalid file'}`)
+    } catch {
+      setMsg("Couldn’t import this file. Choose a .json file made with Export JSON.")
     }
   }
 
@@ -50,9 +50,10 @@ export function SettingsPage() {
         <section aria-labelledby="theme" className="rounded-lg border border-line bg-surface p-5">
           <h2 id="theme" className="mb-3 text-xl font-semibold">Appearance</h2>
           {/* Native radios: arrow keys, grouping and screen-reader semantics come for free. */}
-          <div role="radiogroup" aria-labelledby="theme" className="inline-flex overflow-hidden rounded-md border border-line bg-surface">
+          {/* No overflow-hidden: the focus ring sits outside the segment, so it never lands on the ink fill. */}
+          <div role="radiogroup" aria-labelledby="theme" className="inline-flex rounded-md border border-line bg-surface">
             {THEMES.map(({ value, label, icon: Icon }) => (
-              <label key={value} className="relative cursor-pointer border-r border-line last:border-r-0">
+              <label key={value} className="relative cursor-pointer border-r border-line last:border-r-0 first:*:rounded-l-[7px] last:*:rounded-r-[7px]">
                 <input
                   type="radio"
                   name="theme"
@@ -61,7 +62,7 @@ export function SettingsPage() {
                   onChange={() => setTheme(value)}
                   className="peer sr-only"
                 />
-                <span className="flex h-11 items-center gap-2 px-4 text-sm font-semibold text-muted transition-colors hover:bg-surface-2 peer-checked:bg-ink peer-checked:text-on-ink peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-focus md:h-10">
+                <span className="flex h-11 items-center gap-2 px-4 text-sm font-semibold text-muted transition-[color,background-color] duration-100 hover:bg-surface-2 peer-checked:bg-ink peer-checked:text-on-ink peer-focus-visible:relative peer-focus-visible:z-10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus md:h-10">
                   <Icon size={16} aria-hidden /> {label}
                 </span>
               </label>
@@ -79,7 +80,8 @@ export function SettingsPage() {
             <Button onClick={() => file.current?.click()}><Upload size={16} />Import JSON</Button>
             <input ref={file} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = '' }} />
           </div>
-          {msg && <p role="status" className="mt-3 text-sm">{msg}</p>}
+          {/* Always mounted so the message is announced when it arrives. */}
+          <p role="status" className="mt-3 text-sm empty:hidden">{msg}</p>
         </section>
       </div>
       <ConfirmDialog
@@ -87,7 +89,7 @@ export function SettingsPage() {
         onOpenChange={(o) => !o && setPending(null)}
         title="Replace everything on this device?"
         description={`This restores ${pending?.students.length ?? 0} students and ${pending?.lessons.length ?? 0} lessons from the backup and removes what is here now.`}
-        confirmLabel="Replace"
+        confirmLabel="Replace all data"
         onConfirm={() => {
           if (pending) importData(pending)
           setMsg('Backup restored.')

@@ -2,25 +2,27 @@ import { describe, expect, it, vi } from 'vitest'
 import { concept, lesson, student } from '../test/factories'
 import { polishSection } from './llm'
 import { requiredTerms, sectionFacts } from './note'
-import { checkPolish, EXAMPLES, neutralizePronouns, paragraphStarts, parseReview, restoreParagraphs } from './polish'
+import {
+  activityNames, checkPolish, DRAFT_EXAMPLES, EXAMPLES, findName, neutralizePronouns, paragraphStarts, parseReview, restoreParagraphs,
+} from './polish'
 
 // All names and lesson details in these tests are invented. Never paste real student data into fixtures.
 const facts = [
-  'Activity: "Tic Tac Toe Game"',
+  'Activity: Tic Tac Toe Game',
   'Concepts covered: loops, lists',
   'Riley worked independently on loops and needed some support with lists.',
   "Instructor's notes: built the board and random computer moves",
 ]
 
 describe('checkPolish', () => {
-  const good = 'For the main activity, we worked on "Tic Tac Toe Game", which covered loops and lists. Riley worked independently on loops and needed some support with lists.\n\nRiley built the board and added random computer moves.'
+  const good = 'For the main activity, we worked on Tic Tac Toe Game, which covered loops and lists. Riley worked independently on loops and needed some support with lists.\n\nRiley built the board and added random computer moves.'
 
   it('accepts a faithful rewrite', () => {
     expect(checkPolish(good, facts, ['loops', 'lists'])).toEqual([])
   })
 
   it('rejects output that drops a concept', () => {
-    expect(checkPolish('We built a game board.', facts, ['loops', 'lists']).join()).toMatch(/left out: loops, lists/)
+    expect(checkPolish('We built a game board.', facts, ['loops', 'lists']).join()).toMatch(/left out: loops; lists/)
   })
 
   it('rejects invented filler words but allows words that were in the facts', () => {
@@ -42,19 +44,66 @@ describe('checkPolish', () => {
   })
 
   describe('activity names', () => {
-    const typo = ['Activity: "Binary Seach Practice"', 'Concepts covered: loops']
+    const typo = ['Activity: Binary Seach Practice', 'Concepts covered: loops']
 
-    it('allows an obvious one or two letter typo fix, and keeping the name as is', () => {
-      expect(checkPolish('We worked on "Binary Search Practice", covering loops.', typo, ['loops'])).toEqual([])
-      expect(checkPolish('We worked on "Binary Seach Practice", covering loops.', typo, ['loops'])).toEqual([])
-      expect(checkPolish('We worked on "binary search practice", covering loops.', typo, ['loops'])).toEqual([])
+    it('finds the name unquoted in the text, allowing an obvious one or two letter typo fix', () => {
+      expect(checkPolish('We worked on Binary Search Practice, covering loops.', typo, ['loops'])).toEqual([])
+      expect(checkPolish('We worked on Binary Seach Practice, covering loops.', typo, ['loops'])).toEqual([])
+      expect(checkPolish('We worked on binary search practice, covering loops.', typo, ['loops'])).toEqual([])
     })
 
     it('rejects a reworded name and tells the model the original', () => {
-      const p = checkPolish('We tackled "Binary Find Practice", covering loops.', typo, ['loops'])
-      expect(p).toHaveLength(2)
+      const p = checkPolish('We tackled Binary Find Practice, covering loops.', typo, ['loops'])
+      expect(p).toHaveLength(1)
       expect(p[0]).toContain('"Binary Seach Practice"')
-      expect(p[1]).toMatch(/not an activity name: "Binary Find Practice"/)
+      expect(p[0]).toContain('without quotes')
+    })
+
+    it('still accepts a quoted name, which polishing then unquotes', () => {
+      expect(checkPolish('We worked on "Binary Search Practice", covering loops.', typo, ['loops'])).toEqual([])
+    })
+
+    it('gives a short name less slack, so it cannot match an unrelated word', () => {
+      const maze = ['Activity: Maze']
+      expect(checkPolish('We made a game.', maze, [])[0]).toMatch(/dropped the activity name "Maze"/)
+      expect(checkPolish('We built the maze.', maze, [])).toEqual([])
+    })
+
+    it('still reads facts that quote the name, as older lessons did', () => {
+      expect(activityNames(['Activity: "Pong"', 'Activity: Maze Runner'])).toEqual(['Pong', 'Maze Runner'])
+    })
+
+    it('matches names with punctuation exactly as written, and across hyphens and spacing', () => {
+      const rps = ['Activity: Rock, Paper, Scissors, Lizard, Spock']
+      expect(checkPolish('We played Rock, Paper, Scissors, Lizard, Spock.', rps, [])).toEqual([])
+      expect(checkPolish('We played Rock Paper Scissors Lizard Spock.', rps, [])).toEqual([])
+      expect(findName('We built Tic-Tac-Toe today.', 'Tic Tac Toe')).toBe('Tic-Tac-Toe')
+      expect(findName('We built Tic Tac Toe today.', 'Tic-Tac-Toe')).toBe('Tic Tac Toe')
+      expect(findName('We built TicTacToe today.', 'Tic Tac Toe')).toBe('TicTacToe')
+    })
+
+    it('counts a swap of neighbouring letters as one typo, even in a short name', () => {
+      expect(checkPolish('We built Pong.', ['Activity: Pnog'], [])).toEqual([])
+      expect(checkPolish('We built Snake.', ['Activity: Snaek'], [])).toEqual([])
+      // Still only one edit for a short name, and never into a different common word.
+      expect(checkPolish('We built Ping Pang.', ['Activity: Pnog'], []).join()).toMatch(/at most one letter/)
+      expect(checkPolish('We made a game.', ['Activity: Maze'], []).join()).toMatch(/activity name "Maze"/)
+    })
+
+    it('says the real limit in the problem it reports', () => {
+      expect(checkPolish('We played chess.', ['Activity: Binary Seach Practice'], []).join()).toMatch(/at most two letters/)
+      expect(checkPolish('We played chess.', ['Activity: Snake'], []).join()).toMatch(/at most one letter/)
+    })
+
+    it('finds a name split or merged by one word', () => {
+      expect(findName('We played TicTac Toe today.', 'Tic Tac Toe')).toBe('TicTac Toe')
+      expect(findName('We played tic tac toe.', 'Tic Tac Toe')).toBe('tic tac toe')
+      expect(findName('We played chess.', 'Tic Tac Toe')).toBeNull()
+    })
+
+    it('matches a name with no letters or digits exactly', () => {
+      expect(findName('Our main activity was 🎮 today.', '🎮')).toBe('🎮')
+      expect(findName('Our main activity was a game.', '🎮')).toBeNull()
     })
 
     it('rejects a dropped name', () => {
@@ -62,18 +111,24 @@ describe('checkPolish', () => {
     })
 
     it('rejects stray quoted text but allows quotes that came from the facts', () => {
-      expect(checkPolish('We worked on "Pong", and it was "amazing".', ['Activity: "Pong"'], [])[0]).toMatch(/"amazing"/)
-      expect(checkPolish('We worked on "Pong". They said "I get it now".', ['Activity: "Pong"', 'About loops: said "I get it now"'], [])).toEqual([])
+      expect(checkPolish('We worked on Pong, and it was "amazing".', ['Activity: Pong'], [])[0]).toMatch(/"amazing"/)
+      expect(checkPolish('We worked on Pong. They said "I get it now".', ['Activity: Pong', 'About loops: said "I get it now"'], [])).toEqual([])
     })
 
-    it('does not require quotes when no activity was named', () => {
+    it('requires nothing when no activity was named', () => {
       expect(checkPolish('Next week, we will add scoring.', ['Plan for next week: add scoring'], [])).toEqual([])
     })
   })
 
-  it('the few-shot examples obey their own rules', () => {
+  it('the few-shot examples obey their own rules, and write names without quotes', () => {
     for (const x of EXAMPLES) {
       expect(checkPolish(x.text, x.facts, [])).toEqual([])
+      expect(x.text).not.toMatch(/["“]/)
+    }
+    for (const x of DRAFT_EXAMPLES) {
+      const draft = { text: x.facts[0], knownTerms: [], student: x.student, activity: x.activity }
+      expect(checkPolish(x.text, x.facts, [], draft)).toEqual([])
+      expect(x.text).not.toMatch(/["“]|\b(he|she|her|his)\b/i)
     }
   })
 })
@@ -85,7 +140,7 @@ function fakeEngine(replies: string[]) {
 }
 
 const input = { student: 'Riley', heading: 'Main activity', facts, required: ['loops', 'lists'] }
-const good = 'We worked on "Tic Tac Toe Game", covering loops and lists. Riley worked independently on loops and needed some support with lists.\n\nRiley built the board and added random computer moves.'
+const good = 'We worked on Tic Tac Toe Game, covering loops and lists. Riley worked independently on loops and needed some support with lists.\n\nRiley built the board and added random computer moves.'
 
 describe('polishSection', () => {
   it('returns the first reply when it passes the check', async () => {
@@ -95,7 +150,13 @@ describe('polishSection', () => {
     expect(create).toHaveBeenCalledOnce()
     const sent = create.mock.calls[0][0]
     expect(sent.temperature).toBeLessThanOrEqual(0.3)
-    expect(sent.messages.at(-1).content).toContain('- Activity: "Tic Tac Toe Game"')
+    expect(sent.messages.at(-1).content).toContain('- Activity: Tic Tac Toe Game')
+  })
+
+  it('takes the quotes off an activity name the model quoted anyway', async () => {
+    const { engine } = fakeEngine([good.replace('Tic Tac Toe Game', '“Tic Tac Toe Game”')])
+    const r = await polishSection(engine, input)
+    expect(r).toEqual({ text: good, ok: true, problems: [] })
   })
 
   it('strips an empty thinking block some models prepend', async () => {
@@ -135,7 +196,7 @@ describe('sectionFacts', () => {
 
   it('lists the activity, concepts, ratings, comments and raw notes as separate facts', () => {
     expect(sectionFacts(student({ firstName: 'Riley' }), l, 'Main activity')).toEqual([
-      'Activity: "Tic Tac Toe"',
+      'Activity: Tic Tac Toe',
       'Concepts covered: loops and lists',
       'Riley worked independently on loops and needed some support with lists.',
       'About lists: indexing was tricky',
@@ -156,28 +217,104 @@ describe('sectionFacts', () => {
 })
 
 describe('checkPolish on a hand-edited draft', () => {
-  const draftText = 'We worked on "Maze Runner". Riley needed some support with lists.'
-  const draft = { text: draftText, knownTerms: ['loops', 'conditionals', 'lists'] }
+  const draftText = 'We worked on Maze Runner. Riley needed some support with lists.'
+  const draft = { text: draftText, knownTerms: ['loops', 'conditionals', 'lists'], activity: 'Maze Runner' }
 
   it('accepts a light clean-up of the draft', () => {
-    const out = 'We worked on "Maze Runner". Riley needed some support with lists.'
+    const out = 'We worked on Maze Runner. Riley needed some support with lists.'
     expect(checkPolish(out, [draftText], [], draft)).toEqual([])
   })
 
   it('rejects text that puts back a concept the instructor removed', () => {
-    const out = 'We worked on "Maze Runner". Riley worked independently on loops and needed some support with lists.'
+    const out = 'We worked on Maze Runner. Riley worked independently on loops and needed some support with lists.'
     const problems = checkPolish(out, [draftText], [], draft)
     expect(problems.join(' ')).toContain('put back details the instructor removed: loops')
   })
 
   it('rejects added content that is not in the draft', () => {
-    const out = 'We worked on "Maze Runner". Riley needed some support with lists, then explored recursion and sorting algorithms.'
+    const out = 'We worked on Maze Runner. Riley needed some support with lists, then explored recursion and sorting algorithms.'
     expect(checkPolish(out, [draftText], [], draft).join(' ')).toContain('not in the draft')
   })
 
-  it('allows a typo fix inside the quoted activity name', () => {
-    const typo = { text: 'We worked on "maze runnr". Riley did well.', knownTerms: [] }
-    expect(checkPolish('We worked on "Maze Runner". Riley did well.', [typo.text], [], typo)).toEqual([])
+  it('checks the unquoted activity name of a hand-edited section', () => {
+    const out = 'We worked on Labyrinth Runner. Riley needed some support with lists.'
+    expect(checkPolish(out, [draftText], [], draft).join(' ')).toMatch(/dropped the activity name "Maze Runner"/)
+  })
+
+  it('allows a typo fix in the name, checked against the draft’s spelling', () => {
+    const typo = { text: 'We worked on maze runnr. Riley did well.', knownTerms: [], activity: 'maze runnr' }
+    expect(checkPolish('We worked on Maze Runner. Riley did well.', [typo.text], [], typo)).toEqual([])
+    // The lesson's own spelling can differ slightly from the draft's; the draft is what gets matched.
+    const renamed = { ...typo, activity: 'Maze Runner' }
+    expect(checkPolish('We worked on Maze Runner. Riley did well.', [typo.text], [], renamed)).toEqual([])
+  })
+
+  it('checks punctuated and hyphenated names in a hand-edited section', () => {
+    const rps = { text: 'We played Rock, Paper, Scissors, Lizard, Spock. Riley did well.', knownTerms: [], activity: 'Rock, Paper, Scissors, Lizard, Spock' }
+    expect(checkPolish(rps.text, [rps.text], [], rps)).toEqual([])
+    const ttt = { text: 'We built Tic-Tac-Toe. Riley did well.', knownTerms: [], activity: 'Tic Tac Toe' }
+    expect(checkPolish('We built Tic-Tac-Toe. Riley did well.', [ttt.text], [], ttt)).toEqual([])
+    expect(checkPolish('We built Noughts and Crosses. Riley did well.', [ttt.text], [], ttt).join()).toMatch(/activity name "Tic-Tac-Toe"/)
+  })
+
+  it('does not require a name the instructor took out of their text', () => {
+    const noName = { text: 'Riley needed some support with lists.', knownTerms: ['lists'], activity: 'Maze Runner' }
+    expect(checkPolish('Riley needed some support with lists.', [noName.text], [], noName)).toEqual([])
+  })
+
+  it('does not accept a concept or a different word as the activity name', () => {
+    const facts = ['Activity: Loop', 'Concepts: loops']
+    expect(checkPolish('Riley worked independently on loops.', facts, ['loops']).join()).toMatch(/activity name "Loop"/)
+    expect(checkPolish('We built Shake. Riley did well.', ['Activity: Snake'], []).join()).toMatch(/activity name "Snake"/)
+    // A real typo fix (a swap) still passes.
+    expect(checkPolish('We built Snake. Riley did well.', ['Activity: Snaek'], [])).toEqual([])
+  })
+
+  it('reports an instructor quote separately from the activity name', () => {
+    const draft = { text: 'We built Maze Runner. Riley said "this is my favorite".', knownTerms: [], activity: 'Maze Runner' }
+    const problems = checkPolish('We built Maze Runner. Riley liked it.', [draft.text], [], draft).join()
+    expect(problems).toMatch(/quoted text "this is my favorite"/)
+    expect(problems).not.toMatch(/activity name/)
+  })
+
+  it('reports a dropped quote as a quote in a section with no activity, such as the plan', () => {
+    const draft = { text: 'Riley asked "can we make it harder". Next week we will add levels.', knownTerms: [], activity: '' }
+    const problems = checkPolish('Next week we will add levels.', [draft.text], [], draft).join()
+    expect(problems).toMatch(/quoted text "can we make it harder"/)
+    expect(problems).not.toMatch(/activity name/)
+  })
+
+  it('lets a longer name lose a doubled letter even when that leaves a common word', () => {
+    expect(checkPolish('We built Game. Riley did well.', ['Activity: Gamee'], [])).toEqual([])
+  })
+
+  it('keeps checking a name an older draft quoted', () => {
+    const old = { text: 'We worked on "Maze Runner". Riley did well.', knownTerms: [] }
+    expect(checkPolish('We worked on Maze Runner. Riley did well.', [old.text], [], old)).toEqual([])
+    expect(checkPolish('We worked on Mazes. Riley did well.', [old.text], [], old).join()).toMatch(/activity name "Maze Runner"/)
+  })
+})
+
+describe('polishSection on a hand-edited section', () => {
+  const draftText = 'We worked on Maze Runner. Riley needed some support with lists.'
+  const editInput = {
+    student: 'Riley', heading: 'Main activity', facts: [draftText], draft: draftText, activity: 'Maze Runner',
+    knownTerms: ['lists'], required: [],
+  }
+
+  it('names the activity for the model and unquotes it in the result', async () => {
+    const { engine, create } = fakeEngine(['We worked on "Maze Runner". Riley needed some support with lists.'])
+    const r = await polishSection(engine, editInput)
+    expect(r).toEqual({ text: draftText, ok: true, problems: [] })
+    expect(create.mock.calls[0][0].messages.at(-1).content).toContain('Activity: Maze Runner\nDRAFT:')
+  })
+
+  it('rejects a reworded activity name and keeps the draft', async () => {
+    const bad = 'We worked on Labyrinth Runner. Riley needed some support with lists.'
+    const { engine } = fakeEngine([bad, bad])
+    const r = await polishSection(engine, editInput)
+    expect(r.ok).toBe(false)
+    expect(r.problems.join()).toMatch(/activity name "Maze Runner"/)
   })
 })
 
@@ -199,7 +336,7 @@ describe('checkPolish keeps the instructor\'s details', () => {
   it('rejects a dropped number, but not one that was kept', () => {
     const text = 'We ran the timer for 2 mins and 30 rounds.'
     expect(checkPolish('We ran the timer for 2 mins and 30 rounds.', [text], [], noKnown(text))).toEqual([])
-    expect(checkPolish('We ran the timer for a few mins and many rounds.', [text], [], noKnown(text)).join()).toMatch(/dropped numbers.*2, 30/)
+    expect(checkPolish('We ran the timer for a few mins and many rounds.', [text], [], noKnown(text)).join()).toMatch(/dropped numbers.*2; 30/)
   })
 
   it('rejects "we" turned into a name or "they"', () => {
@@ -221,9 +358,9 @@ describe('checkPolish keeps the instructor\'s details', () => {
   })
 
   it('applies the same coverage to the instructor notes in a facts-based polish', () => {
-    const f = ['Activity: "Maze"', "Instructor's notes: we used the Replit editor and saved 3 copies"]
-    expect(checkPolish('We started with "Maze".\n\nWe used the Replit editor and saved 3 copies.', f, [])).toEqual([])
-    expect(checkPolish('We started with "Maze". We used an editor.', f, []).join()).toMatch(/dropped/)
+    const f = ['Activity: Maze', "Instructor's notes: we used the Replit editor and saved 3 copies"]
+    expect(checkPolish('We started with Maze.\n\nWe used the Replit editor and saved 3 copies.', f, [])).toEqual([])
+    expect(checkPolish('We started with Maze. We used an editor.', f, []).join()).toMatch(/dropped/)
   })
 })
 
@@ -279,15 +416,15 @@ describe('restoreParagraphs', () => {
 })
 
 describe('invented sentences from the lesson facts', () => {
-  const f = ['Activity: "Todo App"', 'Concepts covered: functions and lists', 'Riley worked independently on functions and needed some support with lists.']
+  const f = ['Activity: Todo App', 'Concepts covered: functions and lists', 'Riley worked independently on functions and needed some support with lists.']
 
   it('rejects a sentence about guidance that no fact mentions', () => {
-    const out = 'Our main activity was "Todo App". Riley worked independently on functions and needed some support with lists. With lists, Riley received some guidance.'
+    const out = 'Our main activity was Todo App. Riley worked independently on functions and needed some support with lists. With lists, Riley received some guidance.'
     expect(checkPolish(out, f, [], undefined, 'Riley').join()).toMatch(/added a sentence that is not in the facts: "With lists, Riley received some guidance."/)
   })
 
   it('accepts a faithful restatement', () => {
-    const out = 'Our main activity was "Todo App". Riley worked independently on functions and needed some support with lists.'
+    const out = 'Our main activity was Todo App. Riley worked independently on functions and needed some support with lists.'
     expect(checkPolish(out, f, [], undefined, 'Riley')).toEqual([])
   })
 })
@@ -327,7 +464,7 @@ describe('polishSection with a review pass', () => {
     expect(create).toHaveBeenCalledTimes(2)
     const review = create.mock.calls[1][0].messages.at(-1).content as string
     expect(review).toContain('BEFORE:')
-    expect(review).toContain('Activity: "Tic Tac Toe Game"')
+    expect(review).toContain('Activity: Tic Tac Toe Game')
     expect(review).toContain(`AFTER:\n${good}`)
   })
 

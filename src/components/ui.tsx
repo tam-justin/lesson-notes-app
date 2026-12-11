@@ -1,6 +1,6 @@
 import * as RDialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, type ComponentPropsWithRef, type RefObject, type ReactNode, type SelectHTMLAttributes } from 'react'
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'danger'
 
@@ -15,31 +15,33 @@ export function Button({
   variant = 'outline',
   className = '',
   ...p
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ComponentPropsWithRef<'button'> & { variant?: Variant }) {
   return (
     <button
       {...p}
-      className={`inline-flex h-11 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50 md:h-10 ${variants[variant]} ${className}`}
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold transition-[color,background-color,border-color,opacity,scale] duration-150 ease-(--ease-out) motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:h-10 ${variants[variant]} ${className}`}
     />
   )
 }
 
-const field =
-  'rounded-md border border-line bg-surface-2 px-3 py-2 text-base placeholder:text-muted focus:bg-surface md:text-[15px]'
+// line-strong keeps the field edge at 3:1 against both surfaces, so an empty field is still findable.
+const fieldBase =
+  'rounded-md border border-line-strong bg-surface-2 pl-3 text-base placeholder:text-muted focus:bg-surface md:text-[15px]'
+const field = `${fieldBase} pr-3 py-2`
 
 // Every single-line control shares one height (44px on touch, 40px on desktop) so rows of them line up.
 const control = 'h-11 md:h-10'
 
 // "fill" (index.css) makes a control full width as a low-priority default, so any w-* class a caller passes wins.
-export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
+export function Input(p: ComponentPropsWithRef<'input'>) {
   return <input {...p} className={`fill ${field} ${control} ${p.className ?? ''}`} />
 }
 
 export function Select(p: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={`fill ${field} ${control} pr-8 ${p.className ?? ''}`} />
+  return <select {...p} className={`fill select ${fieldBase} ${control} pr-10 ${p.className ?? ''}`} />
 }
 
-export function Textarea(p: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea(p: ComponentPropsWithRef<'textarea'>) {
   return <textarea {...p} className={`fill area ${field} resize-y leading-relaxed ${p.className ?? ''}`} />
 }
 
@@ -60,6 +62,7 @@ export function Dialog({
   description,
   children,
   wide,
+  returnFocus,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -67,24 +70,28 @@ export function Dialog({
   description?: string
   children: ReactNode
   wide?: boolean
+  /** Where focus goes on close if the opener is gone, e.g. a button inside another dialog that has since closed. */
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   // These dialogs are opened by state, not a Radix Trigger, so Radix has nothing to return focus to. Remember
-  // whatever had focus when the dialog opened and put focus back there when it closes.
+  // whatever had focus when the dialog opened and put focus back there when it closes. A layout effect runs before
+  // Radix moves focus into the dialog (onOpenAutoFocus is already too late: focus has left the opener by then).
   const opener = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    if (open) opener.current = document.activeElement as HTMLElement | null
+  }, [open])
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
-        <RDialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <RDialog.Overlay className="backdrop fixed inset-0 z-40 bg-black/40" />
         <RDialog.Content
-          onOpenAutoFocus={() => {
-            opener.current = document.activeElement as HTMLElement | null
-          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault()
-            opener.current?.focus()
+            const target = opener.current?.isConnected ? opener.current : returnFocus?.current
+            target?.focus()
           }}
           {...(description ? {} : { 'aria-describedby': undefined })}
-          className={`fixed z-50 flex max-h-[92dvh] flex-col overflow-hidden border border-line bg-surface shadow-[0_8px_24px_rgb(0_0_0/0.12)] max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-lg max-md:pb-[env(safe-area-inset-bottom)] md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-md'}`}
+          className={`dialog fixed z-50 flex max-h-[92dvh] flex-col overflow-hidden border border-line bg-surface shadow-[0_8px_24px_rgb(0_0_0/0.12)] max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-lg max-md:pb-[env(safe-area-inset-bottom)] md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-md'}`}
         >
           <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
             <div>
@@ -95,7 +102,7 @@ export function Dialog({
               <X size={18} />
             </RDialog.Close>
           </header>
-          <div className="overflow-y-auto px-5 py-4">{children}</div>
+          <div className="overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
         </RDialog.Content>
       </RDialog.Portal>
     </RDialog.Root>
@@ -106,7 +113,7 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
   return (
     <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center">
       <p className="font-display text-lg font-semibold">{title}</p>
-      <p className="mx-auto mt-1 max-w-sm text-sm text-muted">{body}</p>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-pretty text-muted">{body}</p>
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   )
@@ -121,6 +128,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   destructive = true,
+  returnFocus,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -130,9 +138,10 @@ export function ConfirmDialog({
   onConfirm: () => void
   /** Red styling for actions that lose data for good; pass false for reversible ones such as a reset. */
   destructive?: boolean
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} returnFocus={returnFocus}>
       <div className="flex gap-2">
         <Button className="flex-1" onClick={() => onOpenChange(false)}>Cancel</Button>
         <Button
@@ -169,7 +178,8 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-3xl font-bold">{title}</h1>
+        {/* tabIndex -1: focus lands here after a route change (lib/router.ts). */}
+        <h1 tabIndex={-1} className="text-3xl font-bold outline-none">{title}</h1>
         {sub && <p className="mt-1 text-muted">{sub}</p>}
       </div>
       {actions}

@@ -7,6 +7,7 @@
   --surface: #ffffff;
   --surface-2: #eef0ed;
   --border: #dce0db;
+  --border-strong: #7f8783;
   --fg: #1b2224;
   --fg-muted: #5a6568;
   --ink: #1b2a2f;
@@ -16,7 +17,10 @@
   --focus: #1f5fd6;
   --private-bg: #fbefe0;
   --private-fg: #7a4a12;
+  --private-muted: #8b5e2e;
   --private-border: #e5c9a0;
+  --private-border-strong: #a0743c;
+  --on-hilite: #1b2224;
   --danger: #b3261e;
 
   --r1-bg: #fbe3df; --r1-fg: #8c2418; --r1-glyph: #c2392b;
@@ -30,6 +34,7 @@
   --surface: #1a1e20;
   --surface-2: #22272a;
   --border: #2d3438;
+  --border-strong: #6f7a80;
   --fg: #e8ecea;
   --fg-muted: #9aa6a9;
   --ink: #e8ecea;
@@ -39,7 +44,10 @@
   --focus: #7fa8ff;
   --private-bg: #2b2218;
   --private-fg: #e6b877;
+  --private-muted: #b08c62;
   --private-border: #5a4326;
+  --private-border-strong: #9a764a;
+  --on-hilite: #1b2224;
   --danger: #ff8a80;
 
   --r1-bg: #3d1e1b; --r1-fg: #ffb4a8; --r1-glyph: #ff8a78;
@@ -57,6 +65,7 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
   --color-fg: var(--fg);
   --color-muted: var(--fg-muted);
   --color-ink: var(--ink);
@@ -66,7 +75,11 @@
   --color-focus: var(--focus);
   --color-private-bg: var(--private-bg);
   --color-private-fg: var(--private-fg);
+  --color-private-muted: var(--private-muted);
   --color-private-line: var(--private-border);
+  /* 3:1 against --private-bg in both themes, for the private-notes field edge. */
+  --color-private-line-strong: var(--private-border-strong);
+  --color-on-hilite: var(--on-hilite);
   --color-danger: var(--danger);
 
   --radius-sm: 4px;
@@ -76,6 +89,10 @@
 
 html {
   color-scheme: light dark;
+}
+/* The phone nav is fixed to the bottom (3.5rem plus the home-indicator inset); keep focused fields clear of it. */
+@media (width < 48rem) {
+  html { scroll-padding-block-end: calc(3.5rem + env(safe-area-inset-bottom)); }
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
@@ -101,6 +118,19 @@ h1, h2, h3 {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* Focus is moved to these by script (route change, skip link) so screen readers start there; they are not controls,
+   so they take no ring. */
+main:focus-visible,
+h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+/* Set for one frame while the theme changes, so every color transition does not fire at once and smear. */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
+}
 
 /* Utilities beat the components layer regardless of class order, so a caller's w-auto overrides this default. */
 @layer components {
@@ -111,6 +141,23 @@ h1, h2, h3 {
   .area {
     min-height: 6rem;
   }
+  /* Native select arrows ignore padding and sit on the border; draw our own chevron in the muted colour.
+     Select (ui.tsx) leaves out block padding so the browser centres the text in the fixed control height. */
+  .select {
+    appearance: none;
+    background-image: var(--chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    text-overflow: ellipsis;
+  }
+}
+
+:root {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a6568' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+:root[data-theme='dark'] {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa6a9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 .hatch {
@@ -121,12 +168,67 @@ h1, h2, h3 {
   );
 }
 
-@keyframes flash {
-  from { background: var(--hilite-soft); transform: translateY(8px); opacity: 0; }
-  to { background: transparent; transform: none; opacity: 1; }
+/* Motion curves (Emil Kowalski's set): ease-out for things entering or leaving, drawer for the phone sheet. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  interpolate-size: allow-keywords;
 }
-.jot-new { animation: flash 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 
+/* A small inline message (an undo offer) or a new row arriving: fades and settles 4px. A transition, not keyframes,
+   so it retargets if it is replaced mid-way. */
+.enter {
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Icons that swap in place (Copy -> Check): both stay mounted and cross-fade with a little scale and blur. */
+.swap {
+  transition-property: opacity, scale, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
+}
+
+/* Disclosures grow to their height instead of jumping. Browsers without ::details-content keep the instant open. */
+.disclose::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete;
+}
+.disclose[open]::details-content {
+  block-size: auto;
+}
+
+/* Dialogs. Radix sets data-state and waits for the closing animation before unmounting, so these are keyframes.
+   Desktop: fades in from 96% and stays centred (the centring uses the separate translate property). Phone: the
+   bottom sheet slides up from the edge it lives on, and leaves the same way. */
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes dialog-out { to { opacity: 0; transform: scale(0.96); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+.dialog[data-state='open'] { animation: dialog-in 200ms var(--ease-out); }
+.dialog[data-state='closed'] { animation: dialog-out 150ms var(--ease-out); }
+.backdrop[data-state='open'] { animation: fade-in 200ms var(--ease-out); }
+.backdrop[data-state='closed'] { animation: fade-out 150ms var(--ease-out); }
+@media (width < 48rem) {
+  .dialog[data-state='open'] { animation: sheet-in 400ms var(--ease-drawer); }
+  .dialog[data-state='closed'] { animation: sheet-out 250ms var(--ease-drawer); }
+  .backdrop[data-state='open'] { animation-duration: 400ms; }
+  .backdrop[data-state='closed'] { animation-duration: 250ms; }
+}
+
+/* Reduced motion means gentler, not none: keep opacity fades that explain what appeared, drop movement and scale. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { transition-property: opacity !important; }
+  .enter { @starting-style { transform: none; } }
+  .swap { scale: 1 !important; filter: none !important; }
+  .disclose::details-content { transition: none; }
+  .dialog[data-state='open'] { animation: fade-in 200ms var(--ease-out); }
+  .dialog[data-state='closed'] { animation: fade-out 150ms var(--ease-out); }
 }
