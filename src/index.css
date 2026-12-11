@@ -19,6 +19,8 @@
   --private-fg: #7a4a12;
   --private-muted: #8b5e2e;
   --private-border: #e5c9a0;
+  --private-border-strong: #a0743c;
+  --on-hilite: #1b2224;
   --danger: #b3261e;
 
   --r1-bg: #fbe3df; --r1-fg: #8c2418; --r1-glyph: #c2392b;
@@ -44,6 +46,8 @@
   --private-fg: #e6b877;
   --private-muted: #b08c62;
   --private-border: #5a4326;
+  --private-border-strong: #9a764a;
+  --on-hilite: #1b2224;
   --danger: #ff8a80;
 
   --r1-bg: #3d1e1b; --r1-fg: #ffb4a8; --r1-glyph: #ff8a78;
@@ -73,6 +77,9 @@
   --color-private-fg: var(--private-fg);
   --color-private-muted: var(--private-muted);
   --color-private-line: var(--private-border);
+  /* 3:1 against --private-bg in both themes, for the private-notes field edge. */
+  --color-private-line-strong: var(--private-border-strong);
+  --color-on-hilite: var(--on-hilite);
   --color-danger: var(--danger);
 
   --radius-sm: 4px;

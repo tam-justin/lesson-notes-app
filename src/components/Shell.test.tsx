@@ -27,6 +27,21 @@ describe('Shell', () => {
     expect(screen.getByRole('link', { name: 'Students' })).not.toHaveAttribute('aria-current')
   })
 
+  it('marks Students on a lesson page, where the back link leads to the student', () => {
+    render(
+      <StoreProvider>
+        <Shell path="/lessons/l1/note">x</Shell>
+      </StoreProvider>,
+    )
+    expect(screen.getByRole('link', { name: 'Students' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps highlight yellow off the current nav item', () => {
+    setup()
+    expect(screen.getByRole('link', { name: 'Today' }).className).not.toMatch(/hilite/)
+  })
+
   it('skip link moves focus to the content without changing the route', async () => {
     window.location.hash = '#/students'
     setup()

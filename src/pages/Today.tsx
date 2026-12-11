@@ -122,7 +122,7 @@ export function TodayPage() {
       )}
 
       {remindBackup && (
-        <div role="status" className="mb-8 flex flex-wrap items-center gap-3 rounded-lg border border-hilite bg-hilite-soft px-4 py-3 text-sm">
+        <div role="status" className="mb-8 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm">
           <span className="flex-1 basis-60">
             {data.lastBackup === null
               ? 'Your notes are saved only in this browser, and you have not made a backup yet.'

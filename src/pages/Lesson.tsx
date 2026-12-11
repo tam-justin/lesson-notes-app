@@ -173,7 +173,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                   value={lesson.privateNotes}
                   aria-labelledby="private"
                   placeholder="Behavior, handoff notes for another instructor, things to review (optional)"
-                  className="!border-private-line !bg-private-bg !text-private-fg placeholder:!text-private-muted focus-visible:!outline-private-fg"
+                  className="!border-private-line-strong !bg-private-bg !text-private-fg placeholder:!text-private-muted focus-visible:!outline-private-fg"
                   onChange={(e) => patch({ privateNotes: e.target.value })}
                 />
               </section>

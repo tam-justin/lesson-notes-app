@@ -125,6 +125,8 @@ describe('TodayPage', () => {
     seed([lesson('l1'), lesson('l2'), lesson('l3')])
     setup()
     expect(screen.getByRole('status')).toHaveTextContent('you have not made a backup yet')
+    // Information, not an action that is overdue: neutral, not highlight yellow.
+    expect(screen.getByRole('status').className).not.toMatch(/hilite/)
     const link = screen.getByRole('link', { name: 'Back up now' })
     expect(link).toHaveAttribute('href', '#/settings')
     expect(link.className).not.toContain('bg-ink')
