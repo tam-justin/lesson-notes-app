@@ -75,6 +75,33 @@ describe('ConceptEditor', () => {
     expect(screen.queryByRole('group', { name: /Repeat last week/ })).not.toBeInTheDocument()
   })
 
+  it('keeps a saved detail box open while you clear it to retype', async () => {
+    function Seeded() {
+      const [c, setC] = useState<ConceptEntry[]>([{ id: 'x', name: 'lists', rating: 2, comment: 'index errors' }])
+      return (
+        <StoreProvider>
+          <ConceptEditor section="Warmup" concepts={c} onChange={setC} />
+        </StoreProvider>
+      )
+    }
+    render(<Seeded />)
+    const detail = screen.getByLabelText('Detail for lists')
+    await userEvent.clear(detail)
+    expect(detail).toBeInTheDocument()
+    expect(detail).toHaveFocus()
+    await userEvent.type(detail, 'off by one')
+    expect(screen.getByLabelText('Detail for lists')).toHaveValue('off by one')
+  })
+
+  it('keeps a half-typed name when a last-week chip is tapped', async () => {
+    render(<Harness lastWeek={['loops']} />)
+    const input = screen.getByPlaceholderText(/Add a concept/)
+    await userEvent.type(input, 'recur')
+    await userEvent.click(screen.getByRole('button', { name: 'Add loops' }))
+    expect(screen.getByText('loops')).toBeInTheDocument()
+    expect(input).toHaveValue('recur')
+  })
+
   it('uses a wrapping, auto-sizing box for the detail, and keeps it on one logical line', async () => {
     let latest: ConceptEntry[] = []
     render(<Harness onChange={(c) => (latest = c)} />)

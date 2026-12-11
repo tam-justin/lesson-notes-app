@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { migrate } from '../lib/migrate'
@@ -155,6 +155,15 @@ describe('StudentPage', () => {
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete student' }))
     await flushSave()
     expect(JSON.parse(localStorage.getItem('lesson-notes:v1')!).students).toHaveLength(0)
+  })
+
+  it('returns focus to the Edit button when Delete student is cancelled', async () => {
+    setup()
+    const edit = screen.getByRole('button', { name: /Edit/ })
+    await userEvent.click(edit)
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete student' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(edit).toHaveFocus())
   })
 
   it('sets the page title to the student name', () => {

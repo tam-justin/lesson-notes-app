@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { migrate, upgradeBaseline } from './migrate'
-import { resolveNote } from './note'
+import { migrate } from './migrate'
+import { resolveNote, upgradeBaseline } from './note'
 
 const v1Lesson = (over: object = {}) => ({
   id: 'l1', studentId: 's1', date: '2026-10-01', startedAt: 0,
@@ -69,6 +69,26 @@ describe('migrate', () => {
     const main = resolveNote({ firstName: 'Riley' }, data.lessons[0])[1]
     expect(main.stale).toBe(false)
     expect(main.body).toBe('My own words about Maze.')
+  })
+
+  it('keeps the stored baseline as saved', () => {
+    const old = 'Our main activity was "Maze". Regarding loops, ok.'
+    const data = migrate({
+      version: 2, students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }], projects: [],
+      lessons: [{ ...v1Lesson(), note: undefined, noteEdits: { 'Main activity': { text: 'x', baseline: old } } }],
+    })
+    expect(data.lessons[0].noteEdits['Main activity'].baseline).toBe(old)
+  })
+
+  it('does not mark a section stale when the instructor writes "Regarding" in today\'s wording', () => {
+    const lesson = {
+      ...v1Lesson(), note: undefined, nextPlan: 'Regarding the boss level, add a health bar.',
+    }
+    const data = migrate({ version: 2, students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }], projects: [], lessons: [lesson] })
+    const plan = resolveNote({ firstName: 'Riley' }, data.lessons[0])[2]
+    const edited = { ...data.lessons[0], noteEdits: { [plan.heading]: { text: 'Mine.', baseline: plan.generated } } }
+    const reloaded = migrate({ ...data, lessons: [edited] })
+    expect(resolveNote({ firstName: 'Riley' }, reloaded.lessons[0])[2].stale).toBe(false)
   })
 
   it('rewrites only the old wording of a baseline', () => {

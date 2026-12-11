@@ -37,7 +37,8 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
 
   const usePlan = () => {
     if (!previous) return
-    const plan = previous.nextPlan.trim()
+    // The plan is free text that can run to several lines; an activity name is one line, so take the first.
+    const plan = previous.nextPlan.trim().split(/\r?\n/)[0].trim()
     patch({ main: { ...lesson.main, name: plan[0].toUpperCase() + plan.slice(1) } })
     // The button goes away once used, so put focus on the field it filled.
     requestAnimationFrame(() => document.getElementById('main-activity-name')?.focus())

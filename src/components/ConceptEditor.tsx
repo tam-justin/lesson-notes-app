@@ -36,13 +36,14 @@ export function ConceptEditor({
     ...new Set(data.lessons.flatMap((l) => [...l.warmup.concepts, ...l.main.concepts].map((c) => c.name))),
   ]
 
-  const add = (n = name.trim()) => {
+  // `fromChip` adds one of last week's concepts, so whatever is half-typed in the box is left alone.
+  const add = (n = name.trim(), fromChip = false) => {
     if (!n) return
     // New concepts start unrated: a default rating would put a judgement in the note that nobody made.
     const id = uid()
     onChange([...concepts, { id, name: n, comment: '' }])
     setAdded(id)
-    setName('')
+    if (!fromChip) setName('')
     setRemoved(null)
   }
   const have = new Set(concepts.map((c) => c.name.trim().toLowerCase()))
@@ -112,7 +113,7 @@ export function ConceptEditor({
               key={n}
               type="button"
               aria-label={`Add ${n}`}
-              onClick={() => add(n)}
+              onClick={() => add(n, true)}
               className="inline-flex min-h-11 items-center gap-1 rounded-sm border border-line px-2 text-xs font-medium text-muted transition-[color,background-color,border-color] duration-100 hover:border-line-strong hover:text-fg md:min-h-8"
             >
               <Plus size={12} aria-hidden />
@@ -169,6 +170,8 @@ export function ConceptEditor({
                   placeholder="Optional detail"
                   aria-label={`Detail for ${c.name}`}
                   onChange={(e) => patch(c.id, { comment: e.target.value })}
+                  // Keep the box while it has focus, even if its text is cleared to retype it; only leaving closes it.
+                  onFocus={() => setDetailOpen((s) => (s.has(c.id) ? s : new Set(s).add(c.id)))}
                   onBlur={() => closeEmptyDetail(c)}
                   onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                 />

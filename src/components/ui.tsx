@@ -1,6 +1,6 @@
 import * as RDialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, type ComponentPropsWithRef, type RefObject, type ReactNode, type SelectHTMLAttributes } from 'react'
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'danger'
 
@@ -15,7 +15,7 @@ export function Button({
   variant = 'outline',
   className = '',
   ...p
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ComponentPropsWithRef<'button'> & { variant?: Variant }) {
   return (
     <button
       {...p}
@@ -62,6 +62,7 @@ export function Dialog({
   description,
   children,
   wide,
+  returnFocus,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -69,6 +70,8 @@ export function Dialog({
   description?: string
   children: ReactNode
   wide?: boolean
+  /** Where focus goes on close if the opener is gone, e.g. a button inside another dialog that has since closed. */
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   // These dialogs are opened by state, not a Radix Trigger, so Radix has nothing to return focus to. Remember
   // whatever had focus when the dialog opened and put focus back there when it closes. A layout effect runs before
@@ -84,7 +87,8 @@ export function Dialog({
         <RDialog.Content
           onCloseAutoFocus={(e) => {
             e.preventDefault()
-            opener.current?.focus()
+            const target = opener.current?.isConnected ? opener.current : returnFocus?.current
+            target?.focus()
           }}
           {...(description ? {} : { 'aria-describedby': undefined })}
           className={`dialog fixed z-50 flex max-h-[92dvh] flex-col overflow-hidden border border-line bg-surface shadow-[0_8px_24px_rgb(0_0_0/0.12)] max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-lg max-md:pb-[env(safe-area-inset-bottom)] md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-md'}`}
@@ -124,6 +128,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   destructive = true,
+  returnFocus,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -133,9 +138,10 @@ export function ConfirmDialog({
   onConfirm: () => void
   /** Red styling for actions that lose data for good; pass false for reversible ones such as a reset. */
   destructive?: boolean
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} returnFocus={returnFocus}>
       <div className="flex gap-2">
         <Button className="flex-1" onClick={() => onOpenChange(false)}>Cancel</Button>
         <Button

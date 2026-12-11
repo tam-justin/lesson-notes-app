@@ -151,6 +151,16 @@ describe('LessonPage', () => {
       expect(screen.queryByRole('button', { name: 'Use as main activity' })).not.toBeInTheDocument()
     })
 
+    it('uses only the first line of a multi-line plan as the activity name', async () => {
+      const stored = JSON.parse(localStorage.getItem('lesson-notes:v1')!)
+      stored.lessons.find((l: { id: string }) => l.id === 'l0').nextPlan = 'add a second level\nfix the scoring bug'
+      localStorage.setItem('lesson-notes:v1', JSON.stringify(stored))
+      renderLesson()
+      await userEvent.click(screen.getByRole('button', { name: 'Use as main activity' }))
+      const main = screen.getByRole('region', { name: 'Main activity' })
+      expect(within(main).getByLabelText('Activity')).toHaveValue('Add a second level')
+    })
+
     it('offers each section last week’s concepts, added unrated', async () => {
       renderLesson()
       const main = screen.getByRole('region', { name: 'Main activity' })

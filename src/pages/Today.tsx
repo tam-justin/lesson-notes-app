@@ -1,5 +1,5 @@
 import { ArrowRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Avatar, Button, EmptyState } from '../components/ui'
 import { needsBackup } from '../lib/backup'
 import { fmtDate } from '../lib/format'
@@ -16,8 +16,19 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function TodayPage() {
   usePageTitle('Today')
   const { data, createLesson, deleteLesson } = useStore()
-  const [now] = useState(Date.now)
-  const [date] = useState(today)
+  // Re-read the clock when the tab comes back, so a page left open overnight moves on to the new day.
+  const [{ now, date }, setClock] = useState(() => ({ now: Date.now(), date: today() }))
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState === 'visible') setClock({ now: Date.now(), date: today() })
+    }
+    document.addEventListener('visibilitychange', onShow)
+    window.addEventListener('focus', onShow)
+    return () => {
+      document.removeEventListener('visibilitychange', onShow)
+      window.removeEventListener('focus', onShow)
+    }
+  }, [])
   const remindBackup = needsBackup(data, now)
 
   const student = (id: string) => data.students.find((s) => s.id === id)

@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { today } from '../lib/ids'
 import { migrate } from '../lib/migrate'
@@ -63,6 +63,21 @@ describe('TodayPage', () => {
     expect(within(lead).getByRole('button', { name: /Continue lesson/ })).toBeInTheDocument()
     expect(primaries()).toHaveLength(1)
     expect(screen.getByText('1 note to write · 1 lesson in progress')).toBeInTheDocument()
+  })
+
+  it('moves on to the new day when the tab comes back after midnight', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 10, 23, 50))
+      seed([lesson('l3', { date: '2026-12-10', main: { name: 'Space maze', concepts: [], details: '' } })])
+      setup()
+      expect(screen.getByRole('region', { name: 'In progress with Riley' })).toBeInTheDocument()
+      vi.setSystemTime(new Date(2026, 11, 11, 8, 0))
+      act(() => window.dispatchEvent(new Event('focus')))
+      expect(screen.queryByRole('region', { name: 'In progress with Riley' })).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('marks in-progress rows separately from older unwritten notes', () => {

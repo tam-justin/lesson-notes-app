@@ -135,6 +135,20 @@ export interface ResolvedSection extends NoteSection {
   stale: boolean
 }
 
+/**
+ * The template once quoted the activity name ('We started with "Maze".') and introduced comments with "Regarding".
+ * Used only to compare: a baseline saved in that wording still counts as current when upgrading it gives exactly
+ * today's generated text. Stored baselines are never rewritten, because the same words can be the instructor's own.
+ */
+export const upgradeBaseline = (b: string) =>
+  b
+    .replace(/^(We started with|Our main activity was) "(.*?)"\.(?=\s|$)/, (_, lead: string, name: string) =>
+      `${lead} ${name}${/[.!?]$/.test(name) ? '' : '.'}`)
+    .replace(/(^|[.!?]\s+)Regarding (?=[^,]+,)/g, '$1With ')
+
+const isStale = (baseline: string, generated: string) =>
+  baseline !== generated && upgradeBaseline(baseline) !== generated
+
 /** The live note: generated text, except where the user has overridden a section. */
 export function resolveNote(student: Pick<Student, 'firstName'>, lesson: Lesson): ResolvedSection[] {
   return templateNote(student, lesson).map(({ heading, body: generated }) => {
@@ -144,7 +158,7 @@ export function resolveNote(student: Pick<Student, 'firstName'>, lesson: Lesson)
       body: edit ? edit.text : generated,
       generated,
       edited: !!edit,
-      stale: !!edit && edit.baseline !== generated,
+      stale: !!edit && isStale(edit.baseline, generated),
     }
   })
 }

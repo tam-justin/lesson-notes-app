@@ -19,23 +19,25 @@ const TABS: { tab: StudentTab; label: string; suffix: string }[] = [
 ]
 
 /** Whether a horizontal scroller has more content past its right edge, for the fade cue. */
+// A callback ref, so it subscribes once when the scroller mounts instead of on every render. Observing the table
+// as well catches rows or columns that change its width without resizing the scroller.
 function useMoreToRight<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
+  const [el, setEl] = useState<T | null>(null)
   const [more, setMore] = useState(false)
   useEffect(() => {
-    const el = ref.current
     if (!el) return
     const check = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
     check()
     el.addEventListener('scroll', check, { passive: true })
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check)
     ro?.observe(el)
+    if (el.firstElementChild) ro?.observe(el.firstElementChild)
     return () => {
       el.removeEventListener('scroll', check)
       ro?.disconnect()
     }
-  })
-  return { ref, more }
+  }, [el])
+  return { ref: setEl, more }
 }
 
 export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: StudentTab }) {
@@ -44,6 +46,7 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
   usePageTitle(student?.firstName ?? 'Student')
   const [filter, setFilter] = useState('')
   const [edit, setEdit] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
   const [del, setDel] = useState(false)
   const { ref: scrollerRef, more: moreToRight } = useMoreToRight<HTMLDivElement>()
   const [projectDialog, setProjectDialog] = useState<{ project?: Project } | null>(null)
@@ -88,7 +91,7 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
       <div className="-mt-4 mb-6 flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => navigate(`/lessons/${createLesson(id)}`)}><Plus size={16} />New lesson</Button>
         {projects.length === 0 && <Button onClick={() => setProjectDialog({})}><Plus size={16} />Add project</Button>}
-        <Button onClick={() => setEdit(true)}><Pencil size={16} />Edit</Button>
+        <Button ref={editButton} onClick={() => setEdit(true)}><Pencil size={16} />Edit</Button>
       </div>
 
       <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-line">
@@ -281,6 +284,8 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
       <ConfirmDialog
         open={del}
         onOpenChange={setDel}
+        // Opened from inside the Edit dialog, which has closed by then; Cancel returns to the page's Edit button.
+        returnFocus={editButton}
         title={`Delete ${student.firstName}?`}
         description={`This also deletes ${allLessons.length} lesson${allLessons.length === 1 ? '' : 's'} and ${projects.length} project${projects.length === 1 ? '' : 's'}. This can’t be undone.`}
         confirmLabel="Delete student"
