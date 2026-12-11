@@ -17,7 +17,7 @@ Data is stored per browser and per address, so notes entered on one URL do not a
 - **Live note**: the parent-facing note is always generated from the lesson in a formal "we" voice, and a live summary sits beside the lesson form. There is no separate "generate" step. If you edit a section by hand, your text is kept; if the lesson changes afterward, that section shows a notice with *Use updated draft* or *Keep mine*.
 - **Polish with AI**: an optional button that rewrites each section with a small model running entirely in your browser ([WebLLM](https://github.com/mlc-ai/web-llm), Qwen3 8B, Llama 3.1 8B, or a smaller model for low-memory machines). **Copy note** copies rich text (or **Copy as plain text**) and marks the note as written, with an Undo.
 - **Concept progress**: a per-student grid of ratings over the last six lessons.
-- **Today**: the lesson in progress (or the student most likely next) with one Start/Continue button, then the notes still to write (today's lessons marked *In progress*) and every student. A lesson left completely empty is discarded when you leave it, and older empty lessons can be discarded from Today.
+- **Today**: the lesson in progress (or the student most likely next) with one Start/Continue button, then the notes still to write (today's lessons marked *In progress*) and every student. A lesson left completely empty, with the date and project it started with, is discarded when you leave it (one you redated or moved to another project is kept), and older empty lessons can be discarded from Today.
 - **No quick jots**: the jot rail is gone. Jots saved by older versions stay in your data and backups but are not shown.
 
 ## Privacy and data

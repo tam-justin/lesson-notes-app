@@ -145,8 +145,11 @@ export function NotePanel({
     setError('')
     setKept([])
     setBusy(true)
+    let loaded = false
+    let polishedSome = false
     try {
       const engine = await loadEngine(modelId, (fraction, text) => setProgress({ pct: Math.round(fraction * 100), text }))
+      loaded = true
       setProgress(null)
       setUndo(lesson.noteEdits)
       const edits: Record<string, NoteEdit> = { ...lesson.noteEdits }
@@ -165,17 +168,27 @@ export function NotePanel({
         if (result.ok) {
           edits[s.heading] = { text: result.text, baseline: s.generated }
           onChange({ noteEdits: { ...edits } })
+          polishedSome = true
         } else {
           const reasons = result.problems.slice(0, 3).map(humanReason)
           rejected.push({ heading: s.heading, reasons: reasons.length ? reasons : ['It failed the checks'] })
         }
       }
       setKept(rejected)
-    } catch {
+    } catch (e) {
       setProgress(null)
-      // The usual cause is running out of GPU memory, and the fix is the same either way.
-      const smaller = modelId === LOW_MEMORY_MODEL ? '' : ', or choose the smaller model in AI options'
-      setError(`The AI model couldn’t run on this device. Your draft is unchanged. Close other tabs and try again${smaller}.`)
+      // Sections are saved as they pass, so a failure part-way leaves the earlier ones polished.
+      const state = polishedSome
+        ? 'Sections polished before the error keep the AI text; Undo polish restores them.'
+        : 'Your draft is unchanged.'
+      const msg = e instanceof Error ? e.message : String(e)
+      if (!loaded && /fetch|network|download|quota|storage|offline/i.test(msg)) {
+        setError(`The AI model couldn’t be downloaded. ${state} Check your connection and free disk space, then try again.`)
+      } else {
+        // Otherwise the usual cause is running out of GPU memory.
+        const smaller = modelId === LOW_MEMORY_MODEL ? '' : ', or choose the smaller model in AI options'
+        setError(`The AI model couldn’t run on this device. ${state} Close other tabs and try again${smaller}.`)
+      }
     } finally {
       setBusy(false)
     }

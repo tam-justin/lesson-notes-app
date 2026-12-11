@@ -69,7 +69,8 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
       for (const c of [...l.warmup.concepts, ...l.main.concepts]) {
         const k = c.name.trim().toLowerCase()
         const row = rows.get(k) ?? { name: c.name, cells: recent.map(() => null) }
-        row.cells[i] = c.rating ?? 0
+        // The same concept can be in Warmup and Main; an unrated copy must not hide a rating from the other.
+        row.cells[i] = c.rating ?? row.cells[i] ?? 0
         rows.set(k, row)
       }
     })

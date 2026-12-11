@@ -101,6 +101,11 @@ describe('checkPolish', () => {
       expect(findName('We played chess.', 'Tic Tac Toe')).toBeNull()
     })
 
+    it('matches a name with no letters or digits exactly', () => {
+      expect(findName('Our main activity was 🎮 today.', '🎮')).toBe('🎮')
+      expect(findName('Our main activity was a game.', '🎮')).toBeNull()
+    })
+
     it('rejects a dropped name', () => {
       expect(checkPolish('We worked on loops.', typo, ['loops'])[0]).toMatch(/changed or dropped the activity name/)
     })

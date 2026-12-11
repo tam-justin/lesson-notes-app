@@ -30,7 +30,8 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
     .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt)
   const previous = earlier.find((l) => l.nextPlan.trim())
   // Last week's concepts, per section, to repeat with one tap.
-  const last = earlier[0]
+  // The latest earlier lesson that has concepts, so one opened by mistake and left empty doesn't hide them.
+  const last = earlier.find((l) => l.warmup.concepts.length + l.main.concepts.length > 0)
   const lastWeek = (a: 'warmup' | 'main') => last?.[a].concepts.map((c) => c.name) ?? []
   const project = data.projects.find((p) => p.id === lesson.projectId)
   const projectLabel = project ? `${project.name}${project.language ? ` (${project.language})` : ''}` : 'No project'

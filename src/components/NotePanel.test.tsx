@@ -88,6 +88,21 @@ describe('NotePanel', () => {
     Reflect.deleteProperty(navigator, 'gpu')
   })
 
+  it('points at the connection, not the device, when the model download fails', async () => {
+    const { loadEngine } = await import('../lib/llm')
+    Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: async () => null }, configurable: true })
+    vi.mocked(loadEngine).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    try {
+      render(<Harness />)
+      await userEvent.click(screen.getByRole('button', { name: /Polish with AI/ }))
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('couldn’t be downloaded. Your draft is unchanged. Check your connection')
+      expect(alert).not.toHaveTextContent('Close other tabs')
+    } finally {
+      Reflect.deleteProperty(navigator, 'gpu')
+    }
+  })
+
   it('copies the edited text as plain text', async () => {
     render(<Harness />)
     await userEvent.type(box('Plan for next week'), 'Start levels.')

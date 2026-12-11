@@ -94,6 +94,9 @@ describe('migrate', () => {
   it('rewrites only the old wording of a baseline', () => {
     expect(upgradeBaseline('We started with "Go!". Fine.')).toBe('We started with Go! Fine.')
     expect(upgradeBaseline('We started with Maze. Regarding loops, ok.')).toBe('We started with Maze. With loops, ok.')
+    // The instructor's notes after the blank line are theirs, so "Regarding" there stays.
+    expect(upgradeBaseline('We started with "Maze".\n\nRegarding the boss level, add a health bar.'))
+      .toBe('We started with Maze.\n\nRegarding the boss level, add a health bar.')
     const current = 'Our main activity was Maze. With loops, Riley was "stuck" at first.'
     expect(upgradeBaseline(current)).toBe(current)
   })

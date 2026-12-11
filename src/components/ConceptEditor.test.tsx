@@ -93,6 +93,11 @@ describe('ConceptEditor', () => {
     expect(screen.getByLabelText('Detail for lists')).toHaveValue('off by one')
   })
 
+  it('shows one chip for a concept that last week had in two cases', () => {
+    render(<Harness lastWeek={['Loops', 'loops']} />)
+    expect(within(screen.getByRole('group', { name: /Repeat last week/ })).getAllByRole('button')).toHaveLength(1)
+  })
+
   it('keeps a half-typed name when a last-week chip is tapped', async () => {
     render(<Harness lastWeek={['loops']} />)
     const input = screen.getByPlaceholderText(/Add a concept/)

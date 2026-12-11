@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { today, uid } from './lib/ids'
 import { EMPTY, migrate } from './lib/migrate'
-import { isEmptyLesson } from './lib/lesson'
+import { isUntouchedLesson } from './lib/lesson'
 import { defaultProjectId } from './lib/projects'
 import type { Activity, AppData, Lesson, Project, Student, Theme } from './types'
 
@@ -40,7 +40,7 @@ interface Store {
   createLesson: (studentId: string, projectId?: string | null) => string
   updateLesson: (id: string, patch: Partial<Lesson>) => void
   deleteLesson: (id: string) => void
-  /** Removes the lesson only if nothing was written in it (checked against the latest data). */
+  /** Removes the lesson only if it is empty and still as created (checked against the latest data). */
   discardIfEmpty: (id: string) => void
   setTheme: (t: Theme) => void
   importData: (d: unknown) => void
@@ -199,7 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const discardIfEmpty = useCallback((id: string) => {
-    setData((d) => (d.lessons.some((l) => l.id === id && isEmptyLesson(l)) ? { ...d, lessons: d.lessons.filter((l) => l.id !== id) } : d))
+    setData((d) => (d.lessons.some((l) => l.id === id && isUntouchedLesson(l, d)) ? { ...d, lessons: d.lessons.filter((l) => l.id !== id) } : d))
   }, [])
 
   const setTheme = useCallback((theme: Theme) => setData((d) => ({ ...d, theme })), [])

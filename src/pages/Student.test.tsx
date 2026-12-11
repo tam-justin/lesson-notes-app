@@ -128,6 +128,25 @@ describe('StudentPage', () => {
     ])
   })
 
+  it('keeps a rating in the grid when the same concept is also in the lesson unrated', () => {
+    localStorage.setItem(
+      'lesson-notes:v1',
+      JSON.stringify(
+        migrate({
+          version: 2,
+          students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }],
+          lessons: [{
+            ...lesson('l1', null, '2026-10-01', 'Board game'),
+            warmup: { name: 'Quiz', concepts: [concept('loops', 3)], details: '' },
+            main: { name: 'Board game', concepts: [{ id: 'c', name: 'loops', comment: '' }], details: '' },
+          }],
+        }),
+      ),
+    )
+    setup('concepts')
+    expect(screen.queryByRole('img', { name: 'Not rated' })).not.toBeInTheDocument()
+  })
+
   it('shows an unrated concept as Not rated, not as a rating', () => {
     localStorage.setItem(
       'lesson-notes:v1',

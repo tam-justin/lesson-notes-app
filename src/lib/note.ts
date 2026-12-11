@@ -140,11 +140,18 @@ export interface ResolvedSection extends NoteSection {
  * Used only to compare: a baseline saved in that wording still counts as current when upgrading it gives exactly
  * today's generated text. Stored baselines are never rewritten, because the same words can be the instructor's own.
  */
-export const upgradeBaseline = (b: string) =>
-  b
-    .replace(/^(We started with|Our main activity was) "(.*?)"\.(?=\s|$)/, (_, lead: string, name: string) =>
-      `${lead} ${name}${/[.!?]$/.test(name) ? '' : '.'}`)
-    .replace(/(^|[.!?]\s+)Regarding (?=[^,]+,)/g, '$1With ')
+export const upgradeBaseline = (b: string) => {
+  // Only the template's own first paragraph changed; the instructor's notes after the blank line are left as written.
+  const cut = b.indexOf('\n\n')
+  const head = cut === -1 ? b : b.slice(0, cut)
+  const tail = cut === -1 ? '' : b.slice(cut)
+  return (
+    head
+      .replace(/^(We started with|Our main activity was) "(.*?)"\.(?=\s|$)/, (_, lead: string, name: string) =>
+        `${lead} ${name}${/[.!?]$/.test(name) ? '' : '.'}`)
+      .replace(/(^|[.!?]\s+)Regarding (?=[^,]+,)/g, '$1With ') + tail
+  )
+}
 
 const isStale = (baseline: string, generated: string) =>
   baseline !== generated && upgradeBaseline(baseline) !== generated

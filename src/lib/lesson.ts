@@ -1,4 +1,5 @@
 import type { Activity, AppData, Lesson } from '../types'
+import { defaultProjectId } from './projects'
 
 const blank = (a: Activity) => !a.name.trim() && a.concepts.length === 0 && !a.details.trim()
 
@@ -13,7 +14,17 @@ export const isEmptyLesson = (l: Lesson) =>
   Object.keys(l.noteEdits).length === 0 &&
   !l.noteWritten
 
-const weekday = (date: string) => new Date(`${date}T00:00`).getDay()
+/**
+ * Empty and still as created: the date is the day it was started and the project is the one a new lesson would get.
+ * Only such a lesson is thrown away automatically on leave, so one set up on purpose (say, to backfill last Tuesday)
+ * is kept even before anything is written in it.
+ */
+export const isUntouchedLesson = (l: Lesson, data: AppData) =>
+  isEmptyLesson(l) &&
+  l.date === new Date(l.startedAt).toLocaleDateString('en-CA') &&
+  l.projectId === defaultProjectId({ ...data, lessons: data.lessons.filter((x) => x.id !== l.id) }, l.studentId)
+
+const weekday =(date: string) => new Date(`${date}T00:00`).getDay()
 
 export type TodayLead =
   | { kind: 'continue'; lesson: Lesson }

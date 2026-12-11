@@ -180,12 +180,37 @@ describe('leaving an empty lesson', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
 
+  // As createLesson makes it: dated the day it was started, with the default project (Riley's only active one, p1).
+  const fresh = (id: string, over: object = {}) =>
+    lesson(id, { date: today(), startedAt: Date.now(), projectId: 'p1', main: { name: '', concepts: [], details: '' }, ...over })
+
   it('discards it when you navigate away', async () => {
-    seed([lesson('l1', { main: { name: '', concepts: [], details: '' } })])
+    seed([fresh('l1')])
     open()
     await leave('#/')
     await flushSave()
     expect(stored().lessons).toHaveLength(0)
+  })
+
+  it('keeps an empty lesson whose date or project was set on purpose', async () => {
+    seed([fresh('l1', { date: '2026-10-06' })])
+    open()
+    await leave('#/')
+    await flushSave()
+    expect(stored().lessons).toHaveLength(1)
+
+    localStorage.clear()
+    // Switched from the default project to No project.
+    seed([fresh('l2', { projectId: null })])
+    window.location.hash = '#/lessons/l2'
+    render(
+      <StoreProvider>
+        <App />
+      </StoreProvider>,
+    )
+    await leave('#/')
+    await flushSave()
+    expect(stored().lessons.map((l: { id: string }) => l.id)).toContain('l2')
   })
 
   it('keeps a lesson that holds only jots from an older version, and does not offer to discard it', async () => {
@@ -200,7 +225,7 @@ describe('leaving an empty lesson', () => {
   })
 
   it('treats a lesson whose id starts with the left one as a different lesson', async () => {
-    seed([lesson('l1', { main: { name: '', concepts: [], details: '' } }), lesson('l10')])
+    seed([fresh('l1'), lesson('l10')])
     open()
     await leave('#/lessons/l10')
     await flushSave()

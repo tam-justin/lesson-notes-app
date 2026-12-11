@@ -213,7 +213,8 @@ const WORD = /[\p{L}\p{N}]+/gu
 export function findName(text: string, name: string): string | null {
   const words = [...text.matchAll(WORD)]
   const size = (name.match(WORD) ?? []).length
-  if (!size) return null
+  // A name with no letters or digits (say, an emoji) has nothing to fuzzy-match: it must appear exactly.
+  if (!size) return name.trim() && text.includes(name.trim()) ? name.trim() : null
   // Closest word count first, so the shortest faithful span is returned.
   const sizes = Array.from({ length: size + 1 }, (_, i) => i + 1).sort((x, y) => Math.abs(x - size) - Math.abs(y - size) || x - y)
   for (const n of sizes) {

@@ -47,7 +47,10 @@ export function ConceptEditor({
     setRemoved(null)
   }
   const have = new Set(concepts.map((c) => c.name.trim().toLowerCase()))
-  const repeat = [...new Set(lastWeek)].filter((n) => !have.has(n.trim().toLowerCase()))
+  // De-duplicated the same way as the check against this week's list, so "Loops" and "loops" make one chip.
+  const repeat = [...new Map(lastWeek.map((n) => [n.trim().toLowerCase(), n] as const)).entries()]
+    .filter(([k]) => !have.has(k))
+    .map(([, n]) => n)
 
   const openDetail = (id: string) => {
     setDetailOpen((s) => new Set(s).add(id))

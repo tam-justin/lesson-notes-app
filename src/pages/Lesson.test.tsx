@@ -151,6 +151,18 @@ describe('LessonPage', () => {
       expect(screen.queryByRole('button', { name: 'Use as main activity' })).not.toBeInTheDocument()
     })
 
+    it('takes last week’s chips from the latest lesson with concepts, skipping an empty one', () => {
+      const stored = JSON.parse(localStorage.getItem('lesson-notes:v1')!)
+      const l0 = stored.lessons.find((l: { id: string }) => l.id === 'l0')
+      stored.lessons.push({
+        ...l0, id: 'lx', date: '2026-09-28', nextPlan: '',
+        warmup: { name: '', concepts: [], details: '' }, main: { name: '', concepts: [], details: '' },
+      })
+      localStorage.setItem('lesson-notes:v1', JSON.stringify(stored))
+      renderLesson()
+      expect(screen.getByRole('button', { name: 'Add loops' })).toBeInTheDocument()
+    })
+
     it('uses only the first line of a multi-line plan as the activity name', async () => {
       const stored = JSON.parse(localStorage.getItem('lesson-notes:v1')!)
       stored.lessons.find((l: { id: string }) => l.id === 'l0').nextPlan = 'add a second level\nfix the scoring bug'
