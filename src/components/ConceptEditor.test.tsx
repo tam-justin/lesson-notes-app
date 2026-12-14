@@ -38,7 +38,7 @@ describe('ConceptEditor', () => {
     await userEvent.type(screen.getByLabelText('Concepts'), 'loops{Enter}')
     expect(screen.getByRole('button', { name: 'Remove loops (1 of 2)' })).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'In note text: loops (1 of 2)' }), 'warmup')
-    expect(screen.getByRole('button', { name: 'Remove loops (in Warmup)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove loops (in Warm-up)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove loops (2 of 2)' })).toBeInTheDocument()
   })
 

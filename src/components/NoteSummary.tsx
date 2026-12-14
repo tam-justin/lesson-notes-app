@@ -1,5 +1,5 @@
 import { ArrowRight, Check } from 'lucide-react'
-import { resolveNote } from '../lib/note'
+import { resolveNote, sectionLabel } from '../lib/note'
 import type { Lesson, Student } from '../types'
 
 /** A live, read-only view of the note on the Lesson tab, so you can see what the lesson has produced so far. */
@@ -13,7 +13,7 @@ export function NoteSummary({ student, lesson }: { student: Pick<Student, 'first
           <li key={s.heading}>
             <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted">
               {s.body.trim() ? <Check size={12} aria-label="Filled in" /> : <span aria-label="Blank" className="inline-block size-3 rounded-full border border-line" />}
-              {s.heading}
+              {sectionLabel(s.heading)}
             </p>
             <p className={`mt-0.5 line-clamp-3 text-sm ${s.body.trim() ? '' : 'text-muted'}`}>{s.body.trim() || 'Nothing yet'}</p>
           </li>

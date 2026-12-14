@@ -177,15 +177,22 @@ export function resolveNote(student: Pick<Student, 'firstName'>, lesson: Lesson)
   })
 }
 
-export const blankSections =(note: NoteSection[]) => note.filter((s) => !s.body.trim()).map((s) => s.heading)
+/**
+ * What a section is called on screen and in the copied note. `heading` itself is the section's stored key (saved edits
+ * are keyed by it), so it never changes; only the label does.
+ */
+const LABELS: Record<string, string> = { Warmup: 'Warm-up', 'Main activity': 'Main Activity', 'Plan for next week': 'Plan' }
+export const sectionLabel = (heading: string) => LABELS[heading] ?? heading
+
+export const blankSections =(note: NoteSection[]) => note.filter((s) => !s.body.trim()).map((s) => sectionLabel(s.heading))
 
 export const toPlain = (note: NoteSection[]) =>
-  note.filter((s) => s.body.trim()).map((s) => `${s.heading}\n${s.body.trim()}`).join('\n\n')
+  note.filter((s) => s.body.trim()).map((s) => `${sectionLabel(s.heading)}\n${s.body.trim()}`).join('\n\n')
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 export const toHtml = (note: NoteSection[]) =>
   note
     .filter((s) => s.body.trim())
-    .map((s) => `<h2>${esc(s.heading)}</h2>${s.body.trim().split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}`)
+    .map((s) => `<h2>${esc(sectionLabel(s.heading))}</h2>${s.body.trim().split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}`)
     .join('')

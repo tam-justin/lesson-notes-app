@@ -232,7 +232,7 @@ describe('leaving an empty lesson', () => {
     seed([lesson('l1', { main: { name: '', details: '' } })])
     open()
     await leave('#/lessons/l1/note')
-    await userEvent.type(screen.getByRole('textbox', { name: 'Plan for next week' }), 'More levels')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Plan' }), 'More levels')
     await leave('#/')
     await flushSave()
     expect(stored().lessons).toHaveLength(1)

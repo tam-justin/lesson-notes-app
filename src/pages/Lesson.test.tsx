@@ -85,7 +85,7 @@ describe('LessonPage', () => {
       'Tired today.\n\nQuick jots:\n- old jot text\n- asked about clones',
     )
     expect(screen.getByRole('region', { name: /Parent note/i })).not.toHaveTextContent('old jot text')
-    await userEvent.type(screen.getByRole('textbox', { name: 'Plan for next week' }), 'x')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Plan' }), 'x')
     await flushSave()
     // Moved, not copied: a later load does not add them again.
     const saved = JSON.parse(localStorage.getItem('lesson-notes:v1')!).lessons[0]
@@ -170,12 +170,12 @@ describe('LessonPage', () => {
     it('fills the main activity from last plan, then hides the button', async () => {
       renderLesson()
       expect(screen.getByText(/add a second level/)).toBeInTheDocument()
-      await userEvent.click(screen.getByRole('button', { name: 'Use as main activity' }))
-      const main = screen.getByRole('region', { name: 'Main activity' })
+      await userEvent.click(screen.getByRole('button', { name: 'Use as Main Activity' }))
+      const main = screen.getByRole('region', { name: 'Main Activity' })
       const name = within(main).getByLabelText('Activity')
       expect(name).toHaveValue('Add a second level')
       await waitFor(() => expect(name).toHaveFocus())
-      expect(screen.queryByRole('button', { name: 'Use as main activity' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Use as Main Activity' })).not.toBeInTheDocument()
     })
 
     it('takes last week’s chips from the latest lesson with concepts, skipping an empty one', () => {
@@ -195,8 +195,8 @@ describe('LessonPage', () => {
       stored.lessons.find((l: { id: string }) => l.id === 'l0').nextPlan = 'add a second level\nfix the scoring bug'
       localStorage.setItem('lesson-notes:v1', JSON.stringify(stored))
       renderLesson()
-      await userEvent.click(screen.getByRole('button', { name: 'Use as main activity' }))
-      const main = screen.getByRole('region', { name: 'Main activity' })
+      await userEvent.click(screen.getByRole('button', { name: 'Use as Main Activity' }))
+      const main = screen.getByRole('region', { name: 'Main Activity' })
       expect(within(main).getByLabelText('Activity')).toHaveValue('Add a second level')
     })
 
@@ -220,7 +220,7 @@ describe('LessonPage', () => {
 
   it('renders the full note editor on the Note tab', async () => {
     renderLesson('note')
-    expect(screen.getByLabelText('Warmup')).toBeInTheDocument()
+    expect(screen.getByLabelText('Warm-up')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Note/ })).toHaveAttribute('aria-current', 'page')
   })
 })

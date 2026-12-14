@@ -5,7 +5,7 @@ import {
   setModelId, setReviewEnabled, webgpuAvailable,
 } from '../lib/llm'
 import {
-  activityName, blankSections, requiredTerms, resolveNote, sectionFacts, toHtml, toPlain, unratedCount, type ResolvedSection,
+  activityName, blankSections, requiredTerms, resolveNote, sectionFacts, sectionLabel, toHtml, toPlain, unratedCount, type ResolvedSection,
 } from '../lib/note'
 import { TERMS } from '../lib/polish'
 import type { Lesson, NoteEdit, Student } from '../types'
@@ -215,14 +215,14 @@ export function NotePanel({
       {note.map((s, i) => (
         <div key={s.heading}>
           <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
-            <h2 id={`note-h-${i}`} className="text-lg font-semibold">{s.heading}</h2>
+            <h2 id={`note-h-${i}`} className="text-lg font-semibold">{sectionLabel(s.heading)}</h2>
             {s.edited && !s.stale && (
               <button
                 className="inline-flex min-h-11 items-center gap-1 rounded-sm px-2 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg md:min-h-8"
                 onClick={() => reset(s)}
                 disabled={busy}
               >
-                <RotateCcw size={12} aria-hidden /> Edited · Undo my changes<span className="sr-only"> to {s.heading}</span>
+                <RotateCcw size={12} aria-hidden /> Edited · Undo my changes<span className="sr-only"> to {sectionLabel(s.heading)}</span>
               </button>
             )}
           </div>
@@ -248,7 +248,7 @@ export function NotePanel({
             className="field-sizing-content min-h-28 text-[17px]"
             value={s.body}
             disabled={busy}
-            placeholder={`Nothing for ${s.heading} yet. Fill it in on the Lesson tab, or write it here.`}
+            placeholder={`Nothing for ${sectionLabel(s.heading)} yet. Fill it in on the Lesson tab, or write it here.`}
             onChange={(e) => setText(s, e.target.value)}
           />
         </div>
@@ -269,13 +269,13 @@ export function NotePanel({
         {kept.length > 0 && (
           <div className="rounded-md border border-hilite bg-hilite-soft px-3 py-2 text-sm">
             <p>
-              The AI’s version of {kept.map((k) => k.heading).join(', ')} didn’t pass the checks, so {kept.length > 1 ? 'those sections' : 'that section'} kept your draft. Copy it as it is, or polish again{modelId === LOW_MEMORY_MODEL ? ' with a larger model if your device can run one' : ''}.
+              The AI’s version of {kept.map((k) => sectionLabel(k.heading)).join(', ')} didn’t pass the checks, so {kept.length > 1 ? 'those sections' : 'that section'} kept your draft. Copy it as it is, or polish again{modelId === LOW_MEMORY_MODEL ? ' with a larger model if your device can run one' : ''}.
             </p>
             <ul className="mt-1 space-y-0.5">
               {kept.map((k) => (
                 <li key={k.heading}>
                   <button type="button" className="font-semibold underline underline-offset-4" onClick={() => focusSection(k.heading)}>
-                    {k.heading}
+                    {sectionLabel(k.heading)}
                   </button>
                   : {k.reasons.join('. ')}.
                 </li>

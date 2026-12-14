@@ -177,7 +177,7 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
                   </span>
                 </div>
                 <p className="font-semibold">{l.main.name || 'Untitled main activity'}</p>
-                {l.warmup.name && <p className="text-sm text-muted">Warmup: {l.warmup.name}</p>}
+                {l.warmup.name && <p className="text-sm text-muted">Warm-up: {l.warmup.name}</p>}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {l.concepts.map((c) => (
                     <span key={c.id} className="inline-flex items-center gap-1.5 rounded-sm border border-line px-1.5 py-0.5 text-xs">

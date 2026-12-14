@@ -71,7 +71,7 @@ describe('templateNote', () => {
   it('leaves empty sections blank', () => {
     const blank = templateNote(student(), lesson())
     expect(blank.every((s) => s.body === '')).toBe(true)
-    expect(blankSections(blank)).toEqual(['Warmup', 'Main activity', 'Plan for next week'])
+    expect(blankSections(blank)).toEqual(['Warm-up', 'Main Activity', 'Plan'])
   })
 
   it('does not double existing end punctuation', () => {
@@ -143,12 +143,12 @@ describe('formatters', () => {
   ]
 
   it('skips blank sections', () => {
-    expect(toPlain(note)).toBe('Warmup\nLine one.\n\nLine <two> & more.\n\nPlan\nNext.')
+    expect(toPlain(note)).toBe('Warm-up\nLine one.\n\nLine <two> & more.\n\nPlan\nNext.')
   })
 
   it('escapes HTML and splits paragraphs', () => {
     expect(toHtml(note)).toBe(
-      '<h2>Warmup</h2><p>Line one.</p><p>Line &lt;two&gt; &amp; more.</p><h2>Plan</h2><p>Next.</p>',
+      '<h2>Warm-up</h2><p>Line one.</p><p>Line &lt;two&gt; &amp; more.</p><h2>Plan</h2><p>Next.</p>',
     )
   })
 })

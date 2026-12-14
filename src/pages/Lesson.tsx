@@ -139,7 +139,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
               </p>
               {/* Only while the main activity is unnamed, so it never overwrites what was typed. */}
               {!lesson.main.name.trim() && (
-                <Button onClick={usePlan}>Use as main activity</Button>
+                <Button onClick={usePlan}>Use as Main Activity</Button>
               )}
             </div>
           )}
@@ -154,7 +154,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
               </section>
               <ActivitySection
                 id="warmup"
-                title="Warmup"
+                title="Warm-up"
                 activity={lesson.warmup}
                 onChange={(warmup) => patch({ warmup })}
                 namePlaceholder="e.g. Fix the broken maze script"
@@ -163,7 +163,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
               />
               <ActivitySection
                 id="main-activity"
-                title="Main activity"
+                title="Main Activity"
                 activity={lesson.main}
                 onChange={(main) => patch({ main })}
                 namePlaceholder="e.g. Add enemy spawning to the game"
@@ -171,7 +171,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                 detailsPlaceholder="What progress was made? Which parts were hard?"
               />
               <section aria-labelledby="next" className="rounded-lg border border-line bg-surface p-5">
-                <h2 id="next" className="mb-3 text-xl font-semibold">Plan for next week</h2>
+                <h2 id="next" className="mb-3 text-xl font-semibold">Plan</h2>
                 <Textarea value={lesson.nextPlan} placeholder="What will we work on next?" aria-labelledby="next" onChange={(e) => patch({ nextPlan: e.target.value })} />
               </section>
               <section aria-labelledby="homework" className="rounded-lg border border-line bg-surface p-5">

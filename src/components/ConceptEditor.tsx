@@ -66,7 +66,7 @@ export function ConceptEditor({
   const label = (c: ConceptEntry) => {
     const same = concepts.filter((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase())
     if (same.length < 2) return c.name
-    const where = c.inNote === 'warmup' ? 'in Warmup' : c.inNote === 'main' ? 'in Main activity' : ''
+    const where = c.inNote === 'warmup' ? 'in Warm-up' : c.inNote === 'main' ? 'in Main Activity' : ''
     const clash = same.filter((x) => x.inNote === c.inNote).length > 1
     return `${c.name} (${clash || !where ? `${same.indexOf(c) + 1} of ${same.length}` : where})`
   }
@@ -182,8 +182,8 @@ export function ConceptEditor({
                   }}
                 >
                   <option value="">Not mentioned</option>
-                  <option value="warmup">In Warmup</option>
-                  <option value="main">In Main activity</option>
+                  <option value="warmup">In Warm-up</option>
+                  <option value="main">In Main Activity</option>
                 </Select>
               </label>
               {c.comment || detailOpen.has(c.id) ? (
