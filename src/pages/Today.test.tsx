@@ -10,8 +10,8 @@ import { TodayPage } from './Today'
 
 const lesson = (id: string, over: object = {}) => ({
   id, studentId: 's1', projectId: null, date: '2026-10-0' + id.slice(1), startedAt: 1,
-  warmup: { name: '', details: '' }, main: { name: 'Board game', details: '' },
-  nextPlan: '', privateNotes: '', jots: [], noteEdits: {}, noteWritten: false, ...over,
+  warmup: { name: '', details: '' }, main: { name: 'Board game', details: '' }, concepts: [],
+  nextPlan: '', homework: '', privateNotes: '', jots: [], noteEdits: {}, noteWritten: false, ...over,
 })
 
 function seed(lessons: object[], extra: object = {}) {

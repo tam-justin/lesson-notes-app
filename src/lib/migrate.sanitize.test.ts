@@ -80,17 +80,29 @@ describe('migrate: untrusted data cannot break rendering', () => {
     expect(c[1].comment).toBe('hard')
   })
 
-  it('moves per-activity concepts to the lesson, keeping each in its old section of the note text', () => {
+  it('moves per-activity concepts to the lesson, each keeping its own rating, detail and section', () => {
     const out = migrate(v2({
       lessons: [lesson({
-        warmup: { name: 'W', details: '', concepts: [{ id: 'a', name: 'loops', comment: 'first try' }, { id: 'b', name: 'events', rating: 4, comment: '' }] },
+        warmup: { name: 'W', details: '', concepts: [{ id: 'a', name: 'loops', rating: 3, comment: 'quick' }, { id: 'b', name: 'events', rating: 4, comment: '' }] },
         main: { name: 'M', details: '', concepts: [{ id: 'c', name: 'Loops', rating: 2, comment: 'off by one' }] },
       })],
     }))
     expect(out.lessons[0].concepts).toEqual([
-      { id: 'c', name: 'Loops', rating: 2, comment: 'first try off by one', inNote: 'main' },
+      { id: 'a', name: 'loops', rating: 3, comment: 'quick', inNote: 'warmup' },
       { id: 'b', name: 'events', rating: 4, comment: '', inNote: 'warmup' },
+      { id: 'c', name: 'Loops', rating: 2, comment: 'off by one', inNote: 'main' },
     ])
+  })
+
+  it('is stable: loading migrated data again changes nothing, even with two concepts of the same name', () => {
+    const once = migrate(v2({
+      lessons: [lesson({ concepts: [
+        { id: 'a', name: 'loops', rating: 3, comment: '', inNote: 'warmup' },
+        { id: 'b', name: 'loops', rating: 1, comment: 'hard', inNote: 'main' },
+      ] })],
+    }))
+    expect(once.lessons[0].concepts).toHaveLength(2)
+    expect(migrate(JSON.parse(JSON.stringify(once)))).toEqual(once)
   })
 
   it('keeps lesson-level concepts, dropping a bad note placement', () => {

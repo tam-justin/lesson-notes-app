@@ -37,6 +37,7 @@ export function ConceptEditor({
   const add = (n = name.trim(), fromChip = false) => {
     if (!n) return
     // New concepts start unrated: a default rating would put a judgement in the note that nobody made.
+    // A name already in the list is allowed on purpose: the same concept can go in both sections, rated differently.
     const id = uid()
     onChange([...concepts, { id, name: n, comment: '' }])
     setAdded(id)
@@ -161,7 +162,7 @@ export function ConceptEditor({
                 <span>In note text</span>
                 <Select
                   className="w-auto"
-                  aria-label={`Write ${c.name} into the note`}
+                  aria-label={`In note text: ${c.name}`}
                   value={c.inNote ?? ''}
                   onChange={(e) => {
                     const v = e.target.value as ActivityKey | ''

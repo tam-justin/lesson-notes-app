@@ -53,7 +53,7 @@ describe('LessonPage', () => {
     await userEvent.click(within(concepts).getByRole('radio', { name: /Needed support/ }))
     expect(summary).not.toHaveTextContent('for loops')
 
-    await userEvent.selectOptions(within(concepts).getByRole('combobox', { name: 'Write for loops into the note' }), 'main')
+    await userEvent.selectOptions(within(concepts).getByRole('combobox', { name: 'In note text: for loops' }), 'main')
     expect(summary).toHaveTextContent('Maya needed some support with for loops.')
   })
 

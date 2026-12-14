@@ -36,7 +36,7 @@ describe('ConceptEditor', () => {
     let latest: ConceptEntry[] = []
     render(<Harness onChange={(c) => (latest = c)} />)
     await userEvent.type(screen.getByLabelText('Concepts'), 'loops{Enter}')
-    const where = screen.getByRole('combobox', { name: 'Write loops into the note' })
+    const where = screen.getByRole('combobox', { name: 'In note text: loops' })
     expect(where).toHaveValue('')
     expect(latest[0]).not.toHaveProperty('inNote')
     await userEvent.selectOptions(where, 'main')

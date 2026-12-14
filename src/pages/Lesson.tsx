@@ -176,8 +176,8 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
               </section>
               <section aria-labelledby="homework" className="rounded-lg border border-line bg-surface p-5">
                 <h2 id="homework" className="text-xl font-semibold">Homework <span className="text-base font-normal text-muted">(optional)</span></h2>
-                <p className="mb-3 text-sm text-muted">Kept for reference, not added to the note. It goes in the homework box on the note form.</p>
-                <Textarea value={lesson.homework} placeholder="What should they do before next week?" aria-labelledby="homework" onChange={(e) => patch({ homework: e.target.value })} />
+                <p id="homework-hint" className="mb-3 text-sm text-muted">Kept for reference, not added to the note. It goes in the homework box on the note form.</p>
+                <Textarea value={lesson.homework} placeholder="What should they do before next week?" aria-labelledby="homework" aria-describedby="homework-hint" onChange={(e) => patch({ homework: e.target.value })} />
               </section>
               <section aria-labelledby="private" className="hatch rounded-lg border border-private-line bg-private-bg p-5 text-private-fg focus-within:ring-2 focus-within:ring-private-fg">
                 <h2 id="private" className="flex items-center gap-2 text-xl font-semibold"><Lock size={18} aria-hidden />Private notes</h2>
@@ -252,7 +252,9 @@ function HomeworkCopy({ text }: { text: string }) {
       </div>
       <p className="mb-2 text-sm text-muted">Not part of the note. Paste it into the homework box on the note form.</p>
       <p className="whitespace-pre-line">{text}</p>
+      {/* Always mounted, so screen readers hear the outcome of Copy. */}
       <div role="status" className="empty:hidden">
+        {copied && <p className="mt-2 text-sm">Homework copied to clipboard</p>}
         {failed && <p className="mt-2 text-sm">Copy was blocked by the browser. Select the text and copy it manually.</p>}
       </div>
     </section>

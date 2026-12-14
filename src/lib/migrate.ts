@@ -38,27 +38,14 @@ const concepts = (v: unknown, from?: ActivityKey): ConceptEntry[] =>
     .filter((c) => c.name.trim())
 
 /**
- * Concepts used to be kept per activity. They now belong to the lesson: the old lists are merged into one, and a concept
- * that was in both keeps one entry (the rated one, else the first) with both details.
+ * Concepts used to be kept per activity. They now belong to the lesson: the old lists are appended, each entry keeping
+ * its own rating, detail and section, so the note text they produce is exactly what it was. Entries are never merged
+ * by name: the same concept can be in both sections on purpose, with a different rating in each.
  */
 function lessonConcepts(l: Obj): ConceptEntry[] {
   const warm = isObj(l.warmup) ? l.warmup.concepts : undefined
   const main = isObj(l.main) ? l.main.concepts : undefined
-  const all = [...concepts(l.concepts), ...concepts(warm, 'warmup'), ...concepts(main, 'main')]
-  const out = new Map<string, ConceptEntry>()
-  for (const c of all) {
-    const k = c.name.trim().toLowerCase()
-    const had = out.get(k)
-    if (!had) {
-      out.set(k, c)
-      continue
-    }
-    const keep = had.rating || !c.rating ? had : c
-    const other = keep === had ? c : had
-    const comment = [had.comment.trim(), c.comment.trim()].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' ')
-    out.set(k, { ...keep, comment: comment || keep.comment, ...(keep.inNote || !other.inNote ? {} : { inNote: other.inNote }) })
-  }
-  return byId([...out.values()])
+  return byId([...concepts(l.concepts), ...concepts(warm, 'warmup'), ...concepts(main, 'main')])
 }
 
 const activity = (v: unknown): Activity => {

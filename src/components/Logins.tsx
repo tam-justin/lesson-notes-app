@@ -33,7 +33,7 @@ function LoginForm({ initial, onSubmit }: { initial?: Draft; onSubmit: (v: Draft
   )
 }
 
-function CopyButton({ value, label }: { value: string; label: string }) {
+function CopyButton({ value, label, onCopied }: { value: string; label: string; onCopied: (what: string) => void }) {
   const [done, setDone] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -46,10 +46,11 @@ function CopyButton({ value, label }: { value: string; label: string }) {
         try {
           await navigator.clipboard.writeText(value)
           setDone(true)
+          onCopied(`${label[0].toUpperCase()}${label.slice(1)} copied`)
           window.clearTimeout(timer.current)
           timer.current = window.setTimeout(() => setDone(false), 1600)
         } catch {
-          /* blocked: the value is on screen to select by hand */
+          onCopied('Copy was blocked by the browser. Show the value and copy it by hand.')
         }
       }}
     >
@@ -58,9 +59,10 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   )
 }
 
-function LoginRow({ login, onEdit, onDelete }: { login: StudentLogin; onEdit: () => void; onDelete: () => void }) {
+function LoginRow({
+  login, name, onEdit, onDelete, onCopied,
+}: { login: StudentLogin; name: string; onEdit: () => void; onDelete: () => void; onCopied: (what: string) => void }) {
   const [show, setShow] = useState(false)
-  const name = login.site || 'login'
   return (
     <li className="rounded-lg border border-line bg-surface p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -74,7 +76,7 @@ function LoginRow({ login, onEdit, onDelete }: { login: StudentLogin; onEdit: ()
         <dt className="text-muted">Username</dt>
         <dd className="flex min-w-0 items-center gap-1">
           <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{login.username || '—'}</span>
-          {login.username && <CopyButton value={login.username} label={`${name} username`} />}
+          {login.username && <CopyButton value={login.username} label={`${name} username`} onCopied={onCopied} />}
         </dd>
         <dt className="text-muted">Password</dt>
         <dd className="flex min-w-0 items-center gap-1">
@@ -92,7 +94,7 @@ function LoginRow({ login, onEdit, onDelete }: { login: StudentLogin; onEdit: ()
               >
                 {show ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
               </button>
-              <CopyButton value={login.password} label={`${name} password`} />
+              <CopyButton value={login.password} label={`${name} password`} onCopied={onCopied} />
             </>
           )}
         </dd>
@@ -105,7 +107,10 @@ function LoginRow({ login, onEdit, onDelete }: { login: StudentLogin; onEdit: ()
 export function Logins({ student, onChange }: { student: Student; onChange: (logins: StudentLogin[]) => void }) {
   const [editing, setEditing] = useState<{ login?: StudentLogin } | null>(null)
   const [toDelete, setToDelete] = useState<StudentLogin | null>(null)
+  const [announce, setAnnounce] = useState('')
   const logins = student.logins
+  // Each row's buttons need a name that tells it apart: the site, else the username, else its place in the list.
+  const nameOf = (l: StudentLogin) => l.site.trim() || l.username.trim() || `login ${logins.indexOf(l) + 1}`
 
   return (
     <>
@@ -120,10 +125,12 @@ export function Logins({ student, onChange }: { student: Student; onChange: (log
       ) : (
         <ul className="space-y-2">
           {logins.map((l) => (
-            <LoginRow key={l.id} login={l} onEdit={() => setEditing({ login: l })} onDelete={() => setToDelete(l)} />
+            <LoginRow key={l.id} login={l} name={nameOf(l)} onEdit={() => setEditing({ login: l })} onDelete={() => setToDelete(l)} onCopied={setAnnounce} />
           ))}
         </ul>
       )}
+      {/* Always mounted, so the outcome of a Copy button is announced. */}
+      <p role="status" className="sr-only">{announce}</p>
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} title={editing?.login ? 'Edit login' : 'Add login'}>
         {editing && (
           <LoginForm
