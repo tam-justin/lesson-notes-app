@@ -146,7 +146,7 @@ export function Logins({ student, onChange }: { student: Student; onChange: (log
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}
-        title={`Delete the ${toDelete ? nameOf(toDelete) : ''} login?`}
+        title={`Delete ${toDelete ? nameOf(toDelete) : 'this login'}?`}
         description="The username and password are removed. This can’t be undone."
         confirmLabel="Delete login"
         onConfirm={() => toDelete && onChange(logins.filter((l) => l.id !== toDelete.id))}
