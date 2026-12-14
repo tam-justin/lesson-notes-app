@@ -14,7 +14,8 @@ vi.mock('../lib/llm', async (orig) => ({
 }))
 
 const base = makeLesson({
-  warmup: { name: 'Maze', concepts: [concept('loops', 3)], details: '' },
+  warmup: { name: 'Maze', details: '' },
+  concepts: [concept('loops', 3, '', 'warmup')],
   privateNotes: 'PRIVATE-TEXT',
 })
 
@@ -42,14 +43,14 @@ beforeEach(() => {
 describe('NotePanel', () => {
   it('shows the generated draft and never the private notes', () => {
     render(<Harness />)
-    expect(box('Warmup').value).toContain('Maya worked independently on loops.')
+    expect(box('Warm-up').value).toContain('Maya worked independently on loops.')
     expect(screen.getByText(/Private notes are not included/)).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('PRIVATE-TEXT')
   })
 
   it('warns about blank sections but still allows copying', () => {
     render(<Harness />)
-    expect(screen.getByText(/Still blank/)).toHaveTextContent('Still blank: Main activity, Plan for next week')
+    expect(screen.getByText(/Still blank/)).toHaveTextContent('Still blank: Main Activity, Plan')
     expect(screen.getByText(/Still blank/)).toHaveAttribute('role', 'status')
     expect(screen.getByRole('button', { name: 'Copy as plain text' })).toBeEnabled()
   })
@@ -62,16 +63,16 @@ describe('NotePanel', () => {
     }
     expect(screen.getByRole('checkbox', { name: /Note written/ })).toBeDisabled()
 
-    await userEvent.type(box('Plan for next week'), 'Start levels.')
+    await userEvent.type(box('Plan'), 'Start levels.')
     expect(screen.getByRole('button', { name: 'Copy as plain text' })).toBeEnabled()
     expect(screen.getByRole('checkbox', { name: /Note written/ })).toBeEnabled()
-    expect(screen.getByText(/Still blank/)).toHaveTextContent('Still blank: Warmup, Main activity')
+    expect(screen.getByText(/Still blank/)).toHaveTextContent('Still blank: Warm-up, Main Activity')
   })
 
   it('leaves unrated concepts out of the draft and asks for their rating', () => {
-    render(<Harness initial={makeLesson({ warmup: { name: 'Maze', concepts: [concept('loops', 3), { id: 'v', name: 'variables', comment: 'kept mixing names' }], details: '' } })} />)
-    expect(box('Warmup').value).toContain('loops')
-    expect(box('Warmup').value).not.toContain('variables')
+    render(<Harness initial={makeLesson({ warmup: { name: 'Maze', details: '' }, concepts: [concept('loops', 3, '', 'warmup'), { id: 'v', name: 'variables', comment: 'kept mixing names', inNote: 'warmup' }, { id: 'e', name: 'events', comment: '' }] })} />)
+    expect(box('Warm-up').value).toContain('loops')
+    expect(box('Warm-up').value).not.toContain('variables')
     expect(screen.getByText(/Still blank/)).toHaveTextContent('Rate 1 concept to add it to the note.')
   })
 
@@ -105,10 +106,10 @@ describe('NotePanel', () => {
 
   it('copies the edited text as plain text', async () => {
     render(<Harness />)
-    await userEvent.type(box('Plan for next week'), 'Start levels.')
+    await userEvent.type(box('Plan'), 'Start levels.')
     await userEvent.click(screen.getByRole('button', { name: 'Copy as plain text' }))
     const text = writeText.mock.calls[0][0] as string
-    expect(text).toContain('Plan for next week\nStart levels.')
+    expect(text).toContain('Plan\nStart levels.')
     expect(text).not.toContain('PRIVATE-TEXT')
     expect(await screen.findByRole('button', { name: /Copied/ })).toBeInTheDocument()
   })
@@ -152,45 +153,45 @@ describe('NotePanel', () => {
 
   it('picks up main-activity concepts added after the note was first viewed', () => {
     render(<Harness />)
-    expect(box('Main activity').value).toBe('')
-    setLesson({ ...latest, main: { name: 'Enemies', concepts: [concept('lists', 2)], details: '' } })
-    return screen.findByLabelText('Main activity').then((el) => {
+    expect(box('Main Activity').value).toBe('')
+    setLesson({ ...latest, main: { name: 'Enemies', details: '' }, concepts: [...latest.concepts, concept('lists', 2, '', 'main')] })
+    return screen.findByLabelText('Main Activity').then((el) => {
       expect((el as HTMLTextAreaElement).value).toContain('needed some support with lists')
     })
   })
 
   it('keeps a hand edit but flags it when the lesson changes, with a way to take the update', async () => {
     render(<Harness />)
-    await userEvent.type(box('Main activity'), 'My own words.')
+    await userEvent.type(box('Main Activity'), 'My own words.')
     expect(screen.getByRole('button', { name: /Undo my changes/ })).toBeInTheDocument()
 
-    setLesson({ ...latest, main: { name: 'Enemies', concepts: [concept('lists', 2)], details: '' } })
+    setLesson({ ...latest, main: { name: 'Enemies', details: '' }, concepts: [...latest.concepts, concept('lists', 2, '', 'main')] })
     expect(await screen.findByText(/The lesson changed since you edited/)).toBeInTheDocument()
-    expect(box('Main activity').value).toBe('My own words.')
+    expect(box('Main Activity').value).toBe('My own words.')
     // The updated draft can be read before choosing.
     expect(screen.getByText('Show updated draft').closest('details')).toHaveTextContent('Maya needed some support with lists.')
 
     await userEvent.click(screen.getByRole('button', { name: 'Use updated draft' }))
-    expect(box('Main activity').value).toContain('lists')
+    expect(box('Main Activity').value).toContain('lists')
     expect(latest.noteEdits).toEqual({})
   })
 
   it('"Keep mine" dismisses the warning without changing the text', async () => {
     render(<Harness />)
-    await userEvent.type(box('Main activity'), 'Mine.')
-    setLesson({ ...latest, main: { name: 'X', concepts: [], details: '' } })
+    await userEvent.type(box('Main Activity'), 'Mine.')
+    setLesson({ ...latest, main: { name: 'X', details: '' } })
     await userEvent.click(await screen.findByRole('button', { name: 'Keep mine' }))
     expect(screen.queryByText(/The lesson changed since you edited/)).not.toBeInTheDocument()
-    expect(box('Main activity').value).toBe('Mine.')
+    expect(box('Main Activity').value).toBe('Mine.')
   })
 
   it('typing the generated text back removes the override', async () => {
     render(<Harness />)
-    const generated = box('Warmup').value
-    await userEvent.type(box('Warmup'), 'x')
+    const generated = box('Warm-up').value
+    await userEvent.type(box('Warm-up'), 'x')
     expect(Object.keys(latest.noteEdits)).toEqual(['Warmup'])
-    await userEvent.clear(box('Warmup'))
-    await userEvent.type(box('Warmup'), generated)
+    await userEvent.clear(box('Warm-up'))
+    await userEvent.type(box('Warm-up'), generated)
     expect(latest.noteEdits).toEqual({})
   })
 
@@ -198,30 +199,30 @@ describe('NotePanel', () => {
     render(<Harness />)
     expect(screen.queryByRole('button', { name: /Reset note/ })).not.toBeInTheDocument()
 
-    await userEvent.type(box('Warmup'), ' Extra.')
+    await userEvent.type(box('Warm-up'), ' Extra.')
     await userEvent.click(screen.getByRole('checkbox', { name: /Note written/ }))
     await userEvent.click(screen.getByRole('button', { name: /Reset note/ }))
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset note' }))
 
     expect(latest.noteEdits).toEqual({})
     expect(latest.noteWritten).toBe(false)
-    expect(box('Warmup').value).toContain('Maya worked independently on loops.')
-    expect(box('Warmup').value).not.toContain('Extra.')
+    expect(box('Warm-up').value).toContain('Maya worked independently on loops.')
+    expect(box('Warm-up').value).not.toContain('Extra.')
     expect(screen.queryByRole('button', { name: /Reset note/ })).not.toBeInTheDocument()
   })
 
   it('does not style the reset as destructive, since the lesson is untouched', async () => {
     render(<Harness />)
-    await userEvent.type(box('Warmup'), ' Extra.')
+    await userEvent.type(box('Warm-up'), ' Extra.')
     expect(screen.getByRole('button', { name: /Reset note/ }).className).not.toMatch(/text-danger/)
   })
 
   it('keeps everything when the reset is cancelled', async () => {
     render(<Harness />)
-    await userEvent.type(box('Warmup'), ' Extra.')
+    await userEvent.type(box('Warm-up'), ' Extra.')
     await userEvent.click(screen.getByRole('button', { name: /Reset note/ }))
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
-    expect(box('Warmup').value).toContain('Extra.')
+    expect(box('Warm-up').value).toContain('Extra.')
   })
 
   it('an explicit model choice wins over the default', () => {
@@ -259,8 +260,8 @@ describe('NotePanel', () => {
     it('polishes the hand-edited text, not the generated draft', async () => {
       vi.mocked(polishSection).mockImplementation(async (_e, input) => ({ text: `polished: ${input.facts.join(' | ')}`, ok: true, problems: [] }))
       render(<Harness />)
-      await userEvent.clear(box('Warmup'))
-      await userEvent.type(box('Warmup'), 'My own words about the maze.')
+      await userEvent.clear(box('Warm-up'))
+      await userEvent.type(box('Warm-up'), 'My own words about the maze.')
       await userEvent.click(screen.getByRole('button', { name: /Polish with AI/ }))
       await vi.waitFor(() => expect(polishSection).toHaveBeenCalled())
       const input = vi.mocked(polishSection).mock.calls[0][1]
@@ -272,10 +273,10 @@ describe('NotePanel', () => {
       vi.mocked(polishSection).mockResolvedValue({ text: 'x', ok: false, problems: ['it left out: loops', 'it used gendered pronouns (he); use the student\'s name instead'] })
       render(<Harness />)
       await userEvent.click(screen.getByRole('button', { name: /Polish with AI/ }))
-      const link = await screen.findByRole('button', { name: 'Warmup' })
-      expect(link.closest('li')).toHaveTextContent('Warmup: It dropped “loops”. It used “he”.')
+      const link = await screen.findByRole('button', { name: 'Warm-up' })
+      expect(link.closest('li')).toHaveTextContent('Warm-up: It dropped “loops”. It used “he”.')
       await userEvent.click(link)
-      expect(document.activeElement).toBe(box('Warmup'))
+      expect(document.activeElement).toBe(box('Warm-up'))
     })
 
     it('defaults to the low-memory model when no GPU adapter is available', async () => {

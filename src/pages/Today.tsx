@@ -4,7 +4,7 @@ import { Avatar, Button, EmptyState } from '../components/ui'
 import { needsBackup } from '../lib/backup'
 import { fmtDate } from '../lib/format'
 import { today } from '../lib/ids'
-import { isEmptyLesson, todayLead } from '../lib/lesson'
+import { isEmptyLesson } from '../lib/lesson'
 import { navigate } from '../lib/router'
 import { usePageTitle } from '../lib/title'
 import { useStore } from '../store'
@@ -12,7 +12,7 @@ import type { Lesson } from '../types'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** Home: what to do now. The lesson in progress (or the student most likely next), then notes to write, then everyone. */
+/** Home: what to do now. The lesson in progress, then notes to write, then everyone. */
 export function TodayPage() {
   usePageTitle('Today')
   const { data, createLesson, deleteLesson } = useStore()
@@ -42,8 +42,9 @@ export function TodayPage() {
     .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt)
   const live = pending.filter((l) => l.date === date)
   const older = pending.filter((l) => l.date !== date)
-  const lead = todayLead(data, date)
-  const leadStudent = lead && student(lead.kind === 'continue' ? lead.lesson.studentId : lead.studentId)
+  // No guess at who is next: the roster changes week to week, so only a lesson already started today leads.
+  const lead = [...live].sort((a, b) => b.startedAt - a.startedAt)[0]
+  const leadStudent = lead && student(lead.studentId)
 
   const counts = [
     older.length > 0 && plural(older.length, 'note to write', 'notes to write'),
@@ -103,22 +104,12 @@ export function TodayPage() {
         <section aria-labelledby="lead" className="mb-8 flex flex-wrap items-center gap-4 rounded-lg border border-line bg-surface p-5">
           <Avatar name={leadStudent.firstName} size={48} />
           <div className="min-w-0 flex-1 basis-48">
-            <h2 id="lead" className="text-xl font-semibold">
-              {lead.kind === 'continue' ? `In progress with ${leadStudent.firstName}` : `Up next: ${leadStudent.firstName}`}
-            </h2>
-            <p className="truncate text-sm text-muted">
-              {lead.kind === 'continue' ? summary(lead.lesson) : activeProjects(leadStudent.id) || 'No active project'}
-            </p>
+            <h2 id="lead" className="text-xl font-semibold">In progress with {leadStudent.firstName}</h2>
+            <p className="truncate text-sm text-muted">{summary(lead)}</p>
           </div>
-          {lead.kind === 'continue' ? (
-            <Button variant="primary" className="max-sm:w-full" onClick={() => navigate(`/lessons/${lead.lesson.id}`)}>
-              Continue lesson <ArrowRight size={16} aria-hidden />
-            </Button>
-          ) : (
-            <Button variant="primary" className="max-sm:w-full" onClick={() => start(leadStudent.id)}>
-              <Plus size={16} aria-hidden /> Start lesson
-            </Button>
-          )}
+          <Button variant="primary" className="max-sm:w-full" onClick={() => navigate(`/lessons/${lead.id}`)}>
+            Continue lesson <ArrowRight size={16} aria-hidden />
+          </Button>
         </section>
       ) : (
         data.students.length === 0 && (

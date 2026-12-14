@@ -10,7 +10,7 @@ function Harness({ onChange, lastWeek }: { onChange?: (c: ConceptEntry[]) => voi
   const [c, setC] = useState<ConceptEntry[]>([])
   return (
     <StoreProvider>
-      <ConceptEditor section="Warmup" concepts={c} lastWeek={lastWeek} onChange={(n) => (setC(n), onChange?.(n))} />
+      <ConceptEditor concepts={c} lastWeek={lastWeek} onChange={(n) => (setC(n), onChange?.(n))} />
     </StoreProvider>
   )
 }
@@ -19,7 +19,7 @@ describe('ConceptEditor', () => {
   it('adds a concept on Enter, unrated until a rating is picked', async () => {
     let latest: ConceptEntry[] = []
     render(<Harness onChange={(c) => (latest = c)} />)
-    await userEvent.type(screen.getByLabelText('Warmup Concepts'), 'for loops{Enter}')
+    await userEvent.type(screen.getByLabelText('Concepts'), 'for loops{Enter}')
     expect(screen.getByText('for loops')).toBeInTheDocument()
     expect(screen.getByText('Not rated yet')).toBeInTheDocument()
     for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
@@ -32,9 +32,27 @@ describe('ConceptEditor', () => {
     expect(screen.queryByText('Not rated yet')).not.toBeInTheDocument()
   })
 
-  it('labels the concept box with its section', () => {
+  it('tells apart the controls of a concept listed twice by its section', async () => {
     render(<Harness />)
-    expect(screen.getByLabelText(/Warmup concepts/i)).toHaveAttribute('placeholder', expect.stringMatching(/Add a concept/))
+    await userEvent.type(screen.getByLabelText('Concepts'), 'loops{Enter}')
+    await userEvent.type(screen.getByLabelText('Concepts'), 'loops{Enter}')
+    expect(screen.getByRole('button', { name: 'Remove loops (1 of 2)' })).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'In note text: loops (1 of 2)' }), 'warmup')
+    expect(screen.getByRole('button', { name: 'Remove loops (in Warm-up)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove loops (2 of 2)' })).toBeInTheDocument()
+  })
+
+  it('keeps a new concept out of the note text until it is put in a section', async () => {
+    let latest: ConceptEntry[] = []
+    render(<Harness onChange={(c) => (latest = c)} />)
+    await userEvent.type(screen.getByLabelText('Concepts'), 'loops{Enter}')
+    const where = screen.getByRole('combobox', { name: 'In note text: loops' })
+    expect(where).toHaveValue('')
+    expect(latest[0]).not.toHaveProperty('inNote')
+    await userEvent.selectOptions(where, 'main')
+    expect(latest[0].inNote).toBe('main')
+    await userEvent.selectOptions(where, '')
+    expect(latest[0]).not.toHaveProperty('inNote')
   })
 
   it('ignores blank input', async () => {
@@ -65,7 +83,7 @@ describe('ConceptEditor', () => {
   it('offers last week’s concepts as chips that add them unrated', async () => {
     let latest: ConceptEntry[] = []
     render(<Harness lastWeek={['loops', 'lists']} onChange={(c) => (latest = c)} />)
-    const chips = screen.getByRole('group', { name: /Repeat last week’s warmup concepts/ })
+    const chips = screen.getByRole('group', { name: /Repeat last week’s concepts/ })
     await userEvent.click(within(chips).getByRole('button', { name: 'Add loops' }))
     expect(latest).toEqual([expect.objectContaining({ name: 'loops', comment: '' })])
     expect(latest[0].rating).toBeUndefined()
@@ -80,7 +98,7 @@ describe('ConceptEditor', () => {
       const [c, setC] = useState<ConceptEntry[]>([{ id: 'x', name: 'lists', rating: 2, comment: 'index errors' }])
       return (
         <StoreProvider>
-          <ConceptEditor section="Warmup" concepts={c} onChange={setC} />
+          <ConceptEditor concepts={c} onChange={setC} />
         </StoreProvider>
       )
     }

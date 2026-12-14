@@ -3,12 +3,16 @@ import { concept, lesson, student } from '../test/factories'
 import { blankSections, requiredTerms, resolveNote, sectionFacts, templateNote, toHtml, toPlain, unratedCount } from './note'
 
 const full = lesson({
-  warmup: { name: 'Fix the maze', concepts: [concept('variables', 4), concept('loops', 3)], details: 'she finished quickly' },
-  main: {
-    name: 'Enemy spawning',
-    concepts: [concept('functions', 1, 'needed a worked example'), concept('conditionals', 2), concept('lists', 3)],
-    details: '',
-  },
+  warmup: { name: 'Fix the maze', details: 'she finished quickly' },
+  main: { name: 'Enemy spawning', details: '' },
+  concepts: [
+    concept('variables', 4, '', 'warmup'),
+    concept('loops', 3, '', 'warmup'),
+    concept('functions', 1, 'needed a worked example', 'main'),
+    concept('conditionals', 2, '', 'main'),
+    concept('lists', 3, '', 'main'),
+    concept('events', 2, 'kept forgetting the green flag'),
+  ],
   nextPlan: 'finish scoring and start on levels',
   privateNotes: 'SECRET behavior note',
 })
@@ -46,8 +50,18 @@ describe('templateNote', () => {
   })
 
   it('keeps a non-verb comment as its own clause', () => {
-    const l = lesson({ main: { name: '', concepts: [concept('lists', 2, 'Indexing was tricky')], details: '' } })
+    const l = lesson({ concepts: [concept('lists', 2, 'Indexing was tricky', 'main')] })
     expect(templateNote(student(), l)[1].body).toContain('With lists, indexing was tricky.')
+  })
+
+  it('leaves out concepts not chosen for the note text, since the note form lists them already', () => {
+    expect(JSON.stringify(note)).not.toContain('events')
+    expect(JSON.stringify(note)).not.toContain('green flag')
+  })
+
+  it('writes a concept only into the section it was put in', () => {
+    expect(note[0].body).not.toContain('functions')
+    expect(note[1].body).not.toContain('variables')
   })
 
   it('never leaks private notes', () => {
@@ -57,7 +71,7 @@ describe('templateNote', () => {
   it('leaves empty sections blank', () => {
     const blank = templateNote(student(), lesson())
     expect(blank.every((s) => s.body === '')).toBe(true)
-    expect(blankSections(blank)).toEqual(['Warmup', 'Main activity', 'Plan for next week'])
+    expect(blankSections(blank)).toEqual(['Warm-up', 'Main Activity', 'Plan'])
   })
 
   it('does not double existing end punctuation', () => {
@@ -68,7 +82,12 @@ describe('templateNote', () => {
 
 describe('unrated concepts', () => {
   const l = lesson({
-    main: { name: 'Enemies', concepts: [concept('loops', 3), { id: 'u', name: 'recursion', comment: 'tried it once' }], details: '' },
+    main: { name: 'Enemies', details: '' },
+    concepts: [
+      concept('loops', 3, '', 'main'),
+      { id: 'u', name: 'recursion', comment: 'tried it once', inNote: 'main' },
+      { id: 'v', name: 'sprites', comment: '' },
+    ],
   })
 
   it('stay out of the note, the facts and the required terms until rated', () => {
@@ -77,21 +96,21 @@ describe('unrated concepts', () => {
     expect(requiredTerms(l, 'Main activity')).toEqual(['loops'])
   })
 
-  it('are counted so the Note tab can ask for them', () => {
+  it('are counted so the Note tab can ask for them, but only when chosen for the note', () => {
     expect(unratedCount(l)).toBe(1)
     expect(unratedCount(full)).toBe(0)
   })
 })
 
 describe('resolveNote', () => {
-  const withMain = lesson({ main: { name: 'Enemies', concepts: [concept('loops', 3)], details: '' } })
+  const withMain = lesson({ main: { name: 'Enemies', details: '' }, concepts: [concept('loops', 3, '', 'main')] })
 
   it('follows the lesson when nothing has been edited', () => {
     const before = resolveNote(student(), withMain)
     expect(before[1]).toMatchObject({ edited: false, stale: false })
     const after = resolveNote(student(), {
       ...withMain,
-      main: { ...withMain.main, concepts: [...withMain.main.concepts, concept('lists', 1)] },
+      concepts: [...withMain.concepts, concept('lists', 1, '', 'main')],
     })
     expect(after[1].body).toContain('lists')
     expect(after[1].body).toContain('found lists challenging')
@@ -109,7 +128,7 @@ describe('resolveNote', () => {
     })
     expect(resolveNote(student(), edited)[1]).toMatchObject({ body: 'My wording.', edited: true, stale: false })
 
-    const changed = { ...edited, main: { ...edited.main, concepts: [...edited.main.concepts, concept('lists', 2)] } }
+    const changed = { ...edited, concepts: [...edited.concepts, concept('lists', 2, '', 'main')] }
     const s = resolveNote(student(), changed)[1]
     expect(s).toMatchObject({ body: 'My wording.', edited: true, stale: true })
     expect(s.generated).toContain('lists')
@@ -124,12 +143,12 @@ describe('formatters', () => {
   ]
 
   it('skips blank sections', () => {
-    expect(toPlain(note)).toBe('Warmup\nLine one.\n\nLine <two> & more.\n\nPlan\nNext.')
+    expect(toPlain(note)).toBe('Warm-up\nLine one.\n\nLine <two> & more.\n\nPlan\nNext.')
   })
 
   it('escapes HTML and splits paragraphs', () => {
     expect(toHtml(note)).toBe(
-      '<h2>Warmup</h2><p>Line one.</p><p>Line &lt;two&gt; &amp; more.</p><h2>Plan</h2><p>Next.</p>',
+      '<h2>Warm-up</h2><p>Line one.</p><p>Line &lt;two&gt; &amp; more.</p><h2>Plan</h2><p>Next.</p>',
     )
   })
 })

@@ -13,11 +13,17 @@ export interface ConceptEntry {
   /** Missing until the instructor rates it; an unrated concept stays out of the note. */
   rating?: Rating
   comment: string
+  /**
+   * Concepts belong to the whole lesson and are listed separately on the note form, so by default they stay out of the
+   * note text. Set, the concept's rating and detail are written into that activity's section.
+   */
+  inNote?: ActivityKey
 }
+
+export type ActivityKey = 'warmup' | 'main'
 
 export interface Activity {
   name: string
-  concepts: ConceptEntry[]
   details: string
 }
 
@@ -48,17 +54,30 @@ export interface Lesson {
   startedAt: number
   warmup: Activity
   main: Activity
+  /** Concepts covered in the lesson as a whole. */
+  concepts: ConceptEntry[]
   nextPlan: string
+  /** Homework for the week, kept for reference; it has its own box on the note form, so it is never in the note. */
+  homework: string
   privateNotes: string
   jots: Jot[]
   noteEdits: Record<string, NoteEdit>
   noteWritten: boolean
 }
 
+/** A student's login for a site or app, kept in case they forget it or the instructor needs their account. */
+export interface StudentLogin {
+  id: string
+  site: string
+  username: string
+  password: string
+}
+
 export interface Student {
   id: string
   firstName: string
   createdAt: number
+  logins: StudentLogin[]
 }
 
 export interface Project {

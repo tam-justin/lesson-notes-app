@@ -12,12 +12,14 @@ Data is stored per browser and per address, so notes entered on one URL do not a
 ## What it does
 
 - **Students and projects**: one profile per student, with any number of projects (name and language). Each lesson picks the project it belongs to, defaulting to the one used last. Projects can be marked finished.
-- **Lesson workspace**: a *Lesson* tab (Warmup, Main activity, Plan for next week) and a *Note* tab. Each activity has concepts, and each concept gets a rating: *Struggled, Needed support, Independent, Breezed through* (keys 1–4 work too). New concepts start unrated and join the note once rated; last week's concepts can be added again with one tap, and last week's plan can become the main activity. A concept can carry an optional detail.
+- **Lesson workspace**: a *Lesson* tab (Concepts, Warm-up, Main Activity, Plan, Homework) and a *Note* tab. Concepts belong to the whole lesson, and each gets a rating: *Struggled, Needed support, Independent, Breezed through* (keys 1–4 work too). The note form lists concepts on its own, so by default they stay out of the note text; set a concept's *In note text* to Warm-up or Main Activity to have its rating (and optional detail) written into that section. Last week's concepts can be added again with one tap, and last week's plan can become the main activity.
+- **Homework**: optional, kept on the lesson for reference and never in the note. The Note tab shows it with its own *Copy homework* button for the note form's homework box.
+- **Student logins**: an optional *Logins* tab on each student for a site's username and password, hidden until shown, with copy buttons. Stored unencrypted in this browser and in exported backups.
 - **Private notes**: optional, shown on a separate hatched surface, and never included in the generated note.
 - **Live note**: the parent-facing note is always generated from the lesson in a formal "we" voice, and a live summary sits beside the lesson form. There is no separate "generate" step. If you edit a section by hand, your text is kept; if the lesson changes afterward, that section shows a notice with *Use updated draft* or *Keep mine*.
 - **Polish with AI**: an optional button that rewrites each section with a small model running entirely in your browser ([WebLLM](https://github.com/mlc-ai/web-llm), Qwen3 8B, Llama 3.1 8B, or a smaller model for low-memory machines). **Copy note** copies rich text (or **Copy as plain text**) and marks the note as written, with an Undo.
 - **Concept progress**: a per-student grid of ratings over the last six lessons.
-- **Today**: the lesson in progress (or the student most likely next) with one Start/Continue button, then the notes still to write (today's lessons marked *In progress*) and every student. A lesson left completely empty, with the date and project it started with, is discarded when you leave it (one you redated or moved to another project is kept), and older empty lessons can be discarded from Today.
+- **Today**: the lesson in progress, if any, with a Continue button, then the notes still to write (today's lessons marked *In progress*) and every student. A lesson left completely empty, with the date and project it started with, is discarded when you leave it (one you redated or moved to another project is kept), and older empty lessons can be discarded from Today.
 - **No quick jots**: the jot rail is gone. Jots saved by older versions are moved into that lesson's Private notes under "Quick jots", so they stay visible and never reach the parent note.
 
 ## Privacy and data
@@ -64,8 +66,8 @@ src/
   lib/llm.worker.ts  runs the model off the main thread
   lib/migrate.ts     loads and repairs saved or imported data
   lib/backup.ts      backup reminders
-  lib/lesson.ts      Today's lead lesson and empty-lesson rules
+  lib/lesson.ts      empty-lesson rules
   lib/router.ts      hash routing and focus on navigation
   pages/             Today, Students, Student, Lesson, Settings
-  components/        Shell, ActivitySection, ConceptEditor, Rating, NotePanel, NoteSummary, ProjectDialog, ErrorBoundary, ui
+  components/        Shell, ActivitySection, ConceptEditor, Logins, Rating, NotePanel, NoteSummary, ProjectDialog, ErrorBoundary, ui
 ```

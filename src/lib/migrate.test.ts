@@ -91,6 +91,37 @@ describe('migrate', () => {
     expect(resolveNote({ firstName: 'Riley' }, reloaded.lessons[0])[2].stale).toBe(false)
   })
 
+  describe('per-activity concepts', () => {
+    // Text the template produced when concepts were kept per activity, for a concept in both activities.
+    const warmText = 'We started with Quiz. Riley worked independently on loops. With loops, it was quick.'
+    const mainText = 'Our main activity was Maze. Riley found loops challenging and needed a lot of guidance. With loops, off by one.'
+    const old = {
+      ...v1Lesson(), note: undefined,
+      warmup: { name: 'Quiz', concepts: [{ id: 'a', name: 'loops', rating: 3, comment: 'it was quick' }], details: '' },
+      main: { name: 'Maze', concepts: [{ id: 'b', name: 'loops', rating: 1, comment: 'off by one' }], details: '' },
+    }
+
+    it('produce the same note text after moving to the lesson, so edited sections do not go stale', () => {
+      const data = migrate({
+        version: 2, students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }], projects: [],
+        lessons: [{ ...old, noteEdits: { Warmup: { text: 'Mine.', baseline: warmText }, 'Main activity': { text: 'Mine too.', baseline: mainText } } }],
+      })
+      const [warm, main] = resolveNote({ firstName: 'Riley' }, data.lessons[0])
+      expect(warm.generated).toBe(warmText)
+      expect(main.generated).toBe(mainText)
+      expect([warm.stale, main.stale]).toEqual([false, false])
+    })
+
+    it('leave an unedited v1 note unedited', () => {
+      const data = migrate({
+        students: [{ id: 's1', firstName: 'Riley', createdAt: 0 }],
+        lessons: [{ ...old, note: [{ heading: 'Warmup', body: warmText }, { heading: 'Main activity', body: mainText }, { heading: 'Plan for next week', body: '' }] }],
+      })
+      expect(data.lessons[0].noteEdits).toEqual({})
+      expect(data.lessons[0].concepts.map((c) => [c.rating, c.inNote])).toEqual([[3, 'warmup'], [1, 'main']])
+    })
+  })
+
   it('rewrites only the old wording of a baseline', () => {
     expect(upgradeBaseline('We started with "Go!". Fine.')).toBe('We started with Go! Fine.')
     expect(upgradeBaseline('We started with Maze. Regarding loops, ok.')).toBe('We started with Maze. With loops, ok.')

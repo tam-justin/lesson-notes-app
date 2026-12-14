@@ -1,4 +1,5 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Logins } from '../components/Logins'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ProjectDialog } from '../components/ProjectDialog'
 import { Glyph, RatingChip } from '../components/Rating'
@@ -10,12 +11,13 @@ import { useStore } from '../store'
 import { RATING_LABELS, type Project, type Rating } from '../types'
 import { StudentForm } from './Students'
 
-export type StudentTab = 'timeline' | 'concepts' | 'projects'
+export type StudentTab = 'timeline' | 'concepts' | 'projects' | 'logins'
 
 const TABS: { tab: StudentTab; label: string; suffix: string }[] = [
   { tab: 'timeline', label: 'Timeline', suffix: '' },
   { tab: 'concepts', label: 'Concepts', suffix: '/concepts' },
   { tab: 'projects', label: 'Projects', suffix: '/projects' },
+  { tab: 'logins', label: 'Logins', suffix: '/logins' },
 ]
 
 /** Whether a horizontal scroller has more content past its right edge, for the fade cue. */
@@ -66,10 +68,10 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
     // null: not covered that lesson. 0: covered but not rated yet.
     const rows = new Map<string, { name: string; cells: (Rating | 0 | null)[] }>()
     recent.forEach((l, i) => {
-      for (const c of [...l.warmup.concepts, ...l.main.concepts]) {
+      for (const c of l.concepts) {
         const k = c.name.trim().toLowerCase()
         const row = rows.get(k) ?? { name: c.name, cells: recent.map(() => null) }
-        // The same concept can be in Warmup and Main; an unrated copy must not hide a rating from the other.
+        // An unrated duplicate must not hide a rating from another entry of the same name.
         row.cells[i] = c.rating ?? row.cells[i] ?? 0
         rows.set(k, row)
       }
@@ -114,7 +116,7 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
             aria-label="Filter by project"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className={`mb-1 w-auto max-w-full ${tab === 'projects' ? 'invisible' : ''}`}
+            className={`mb-1 w-auto max-w-full ${tab === 'projects' || tab === 'logins' ? 'invisible' : ''}`}
           >
             <option value="">All projects</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -122,7 +124,9 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
         )}
       </div>
 
-      {tab === 'projects' ? (
+      {tab === 'logins' ? (
+        <Logins student={student} onChange={(logins) => updateStudent(id, { logins })} />
+      ) : tab === 'projects' ? (
         <>
           <div className="mb-3">
             <Button onClick={() => setProjectDialog({})}><Plus size={16} />Add project</Button>
@@ -173,9 +177,9 @@ export function StudentPage({ id, tab = 'timeline' }: { id: string; tab?: Studen
                   </span>
                 </div>
                 <p className="font-semibold">{l.main.name || 'Untitled main activity'}</p>
-                {l.warmup.name && <p className="text-sm text-muted">Warmup: {l.warmup.name}</p>}
+                {l.warmup.name && <p className="text-sm text-muted">Warm-up: {l.warmup.name}</p>}
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {[...l.warmup.concepts, ...l.main.concepts].map((c) => (
+                  {l.concepts.map((c) => (
                     <span key={c.id} className="inline-flex items-center gap-1.5 rounded-sm border border-line px-1.5 py-0.5 text-xs">
                       <Glyph rating={c.rating} />{c.name}
                       <span className="sr-only">: {c.rating ? RATING_LABELS[c.rating] : 'Not rated'}</span>

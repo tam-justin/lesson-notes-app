@@ -19,7 +19,7 @@ export default function App() {
   })
   const [, section, id, sub] = path.split('/')
   let page = <TodayPage />
-  if (section === 'students') page = id ? <StudentPage id={id} tab={sub === 'concepts' || sub === 'projects' ? sub : 'timeline'} /> : <StudentsPage />
+  if (section === 'students') page = id ? <StudentPage id={id} tab={sub === 'concepts' || sub === 'projects' || sub === 'logins' ? sub : 'timeline'} /> : <StudentsPage />
   else if (section === 'lessons' && id) page = <LessonPage key={id} id={id} view={sub === 'note' ? 'note' : 'capture'} />
   else if (section === 'settings') page = <SettingsPage />
   return <Shell path={path}>{page}</Shell>

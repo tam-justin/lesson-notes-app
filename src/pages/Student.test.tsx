@@ -69,6 +69,31 @@ describe('StudentPage', () => {
     expect(screen.getByRole('link', { name: 'Timeline' })).toHaveAttribute('href', '#/students/s1')
     expect(screen.getByRole('link', { name: 'Concepts' })).toHaveAttribute('href', '#/students/s1/concepts')
     expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '#/students/s1/projects')
+    expect(screen.getByRole('link', { name: 'Logins' })).toHaveAttribute('href', '#/students/s1/logins')
+  })
+
+  it('saves a login, hides the password until asked, and can delete it', async () => {
+    setup('logins')
+    expect(screen.getByText('No logins saved')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add login' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Site or app'), 'Scratch')
+    await userEvent.type(within(dialog).getByLabelText('Username or email'), 'riley7')
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'hunter2')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save login' }))
+
+    expect(screen.getByText('riley7')).toBeInTheDocument()
+    expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show Scratch password' }))
+    expect(screen.getByText('hunter2')).toBeInTheDocument()
+
+    await flushSave()
+    const saved = JSON.parse(localStorage.getItem('lesson-notes:v1')!)
+    expect(saved.students[0].logins).toEqual([expect.objectContaining({ site: 'Scratch', username: 'riley7', password: 'hunter2' })])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Scratch' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete login' }))
+    expect(screen.getByText('No logins saved')).toBeInTheDocument()
   })
 
   it('keeps the project filter when switching views', async () => {
