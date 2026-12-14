@@ -32,6 +32,16 @@ describe('ConceptEditor', () => {
     expect(screen.queryByText('Not rated yet')).not.toBeInTheDocument()
   })
 
+  it('tells apart the controls of a concept listed twice by its section', async () => {
+    render(<Harness />)
+    await userEvent.type(screen.getByLabelText('Concepts'), 'loops{Enter}')
+    await userEvent.type(screen.getByLabelText('Concepts'), 'loops{Enter}')
+    expect(screen.getByRole('button', { name: 'Remove loops (1 of 2)' })).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'In note text: loops (1 of 2)' }), 'warmup')
+    expect(screen.getByRole('button', { name: 'Remove loops (in Warmup)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove loops (2 of 2)' })).toBeInTheDocument()
+  })
+
   it('keeps a new concept out of the note text until it is put in a section', async () => {
     let latest: ConceptEntry[] = []
     render(<Harness onChange={(c) => (latest = c)} />)

@@ -105,6 +105,18 @@ describe('migrate: untrusted data cannot break rendering', () => {
     expect(migrate(JSON.parse(JSON.stringify(once)))).toEqual(once)
   })
 
+  it('gives a concept a fresh id instead of dropping it when old lists share an id', () => {
+    const out = migrate(v2({
+      lessons: [lesson({
+        warmup: { name: '', details: '', concepts: [{ id: 'a', name: 'loops', rating: 3, comment: '' }] },
+        main: { name: '', details: '', concepts: [{ id: 'a', name: 'events', rating: 2, comment: 'x' }] },
+      })],
+    }))
+    const c = out.lessons[0].concepts
+    expect(c.map((x) => x.name)).toEqual(['loops', 'events'])
+    expect(c[0].id).not.toBe(c[1].id)
+  })
+
   it('keeps lesson-level concepts, dropping a bad note placement', () => {
     const out = migrate(v2({ lessons: [lesson({ concepts: [{ id: 'a', name: 'loops', rating: 3, comment: '', inNote: 'warmup' }, { id: 'b', name: 'lists', comment: '', inNote: 'nowhere' }] })] }))
     expect(out.lessons[0].concepts[0].inNote).toBe('warmup')

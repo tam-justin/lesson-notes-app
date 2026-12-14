@@ -45,7 +45,13 @@ const concepts = (v: unknown, from?: ActivityKey): ConceptEntry[] =>
 function lessonConcepts(l: Obj): ConceptEntry[] {
   const warm = isObj(l.warmup) ? l.warmup.concepts : undefined
   const main = isObj(l.main) ? l.main.concepts : undefined
-  return byId([...concepts(l.concepts), ...concepts(warm, 'warmup'), ...concepts(main, 'main')])
+  // An id repeated across the old lists (only possible in a hand-edited import) gets a fresh one rather than losing the entry.
+  const seen = new Set<string>()
+  return [...concepts(l.concepts), ...concepts(warm, 'warmup'), ...concepts(main, 'main')].map((c) => {
+    const id = seen.has(c.id) ? uid() : c.id
+    seen.add(id)
+    return id === c.id ? c : { ...c, id }
+  })
 }
 
 const activity = (v: unknown): Activity => {

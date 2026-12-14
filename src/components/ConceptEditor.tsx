@@ -62,6 +62,14 @@ export function ConceptEditor({
       return next
     })
   }
+  // The same concept can be listed twice (once per section), so its controls say which entry they belong to.
+  const label = (c: ConceptEntry) => {
+    const same = concepts.filter((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase())
+    if (same.length < 2) return c.name
+    const where = c.inNote === 'warmup' ? 'in Warmup' : c.inNote === 'main' ? 'in Main activity' : ''
+    const clash = same.filter((x) => x.inNote === c.inNote).length > 1
+    return `${c.name} (${clash || !where ? `${same.indexOf(c) + 1} of ${same.length}` : where})`
+  }
   const patch = (id: string, p: Partial<ConceptEntry>) =>
     onChange(concepts.map((c) => (c.id === id ? { ...c, ...p } : c)))
 
@@ -149,20 +157,20 @@ export function ConceptEditor({
                 </span>
                 <button
                   type="button"
-                  aria-label={`Remove ${c.name}`}
+                  aria-label={`Remove ${label(c)}`}
                   className="grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 md:size-8"
                   onClick={() => remove(c)}
                 >
                   <X size={16} />
                 </button>
               </div>
-              <RatingPicker label={`How ${c.name} went`} value={c.rating} onChange={(rating) => patch(c.id, { rating })} />
+              <RatingPicker label={`How ${label(c)} went`} value={c.rating} onChange={(rating) => patch(c.id, { rating })} />
               {/* The note form lists concepts on its own, so a concept is only written into the text when asked. */}
               <label className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                 <span>In note text</span>
                 <Select
                   className="w-auto"
-                  aria-label={`In note text: ${c.name}`}
+                  aria-label={`In note text: ${label(c)}`}
                   value={c.inNote ?? ''}
                   onChange={(e) => {
                     const v = e.target.value as ActivityKey | ''
@@ -189,7 +197,7 @@ export function ConceptEditor({
                   className="enter field-sizing-content mt-2 min-h-11 resize-none md:min-h-10"
                   value={c.comment}
                   placeholder="Optional detail"
-                  aria-label={`Detail for ${c.name}`}
+                  aria-label={`Detail for ${label(c)}`}
                   onChange={(e) => patch(c.id, { comment: e.target.value })}
                   // Keep the box while it has focus, even if its text is cleared to retype it; only leaving closes it.
                   onFocus={() => setDetailOpen((s) => (s.has(c.id) ? s : new Set(s).add(c.id)))}
@@ -199,7 +207,7 @@ export function ConceptEditor({
               ) : (
                 <button
                   type="button"
-                  aria-label={`Add detail for ${c.name}`}
+                  aria-label={`Add detail for ${label(c)}`}
                   onClick={() => openDetail(c.id)}
                   className="mt-1 inline-flex min-h-11 items-center gap-1 rounded-sm text-sm font-medium text-muted hover:text-fg md:min-h-8"
                 >
