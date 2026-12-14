@@ -145,6 +145,13 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
           )}
           <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
             <div className="space-y-6">
+              <section aria-labelledby="concepts" aria-describedby="concepts-hint" className="rounded-lg border border-line bg-surface p-5">
+                <h2 id="concepts" className="text-xl font-semibold">Concepts</h2>
+                <p id="concepts-hint" className="mb-3 text-sm text-muted">
+                  For the whole lesson. They’re listed separately on the note form, so they stay out of the note text unless you put one in.
+                </p>
+                <ConceptEditor concepts={lesson.concepts} lastWeek={lastWeek} onChange={(concepts) => patch({ concepts })} />
+              </section>
               <ActivitySection
                 id="warmup"
                 title="Warmup"
@@ -163,13 +170,6 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                 detailsLabel="Progress and struggles"
                 detailsPlaceholder="What progress was made? Which parts were hard?"
               />
-              <section aria-labelledby="concepts" aria-describedby="concepts-hint" className="rounded-lg border border-line bg-surface p-5">
-                <h2 id="concepts" className="text-xl font-semibold">Concepts</h2>
-                <p id="concepts-hint" className="mb-3 text-sm text-muted">
-                  For the whole lesson. They’re listed separately on the note form, so they stay out of the note text unless you put one in.
-                </p>
-                <ConceptEditor concepts={lesson.concepts} lastWeek={lastWeek} onChange={(concepts) => patch({ concepts })} />
-              </section>
               <section aria-labelledby="next" className="rounded-lg border border-line bg-surface p-5">
                 <h2 id="next" className="mb-3 text-xl font-semibold">Plan for next week</h2>
                 <Textarea value={lesson.nextPlan} placeholder="What will we work on next?" aria-labelledby="next" onChange={(e) => patch({ nextPlan: e.target.value })} />
