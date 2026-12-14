@@ -1,5 +1,5 @@
 import type {
-  Activity, AppData, ConceptEntry, Jot, Lesson, NoteEdit, NoteSection, Project, Rating, Student, Theme,
+  Activity, ActivityKey, AppData, ConceptEntry, Jot, Lesson, NoteEdit, NoteSection, Project, Rating, Student, StudentLogin, Theme,
 } from '../types'
 import { today, uid } from './ids'
 import { templateNote } from './note'
@@ -22,18 +22,56 @@ function byId<T extends { id: string }>(items: T[]): T[] {
 // A missing rating means "not rated yet"; any other unknown value is damage and falls back to Independent.
 const rating = (v: unknown): Rating | undefined => (v === undefined || v === null ? undefined : isRating(v) ? v : 3)
 
-const concepts = (v: unknown): ConceptEntry[] =>
+const isKey = (v: unknown): v is ActivityKey => v === 'warmup' || v === 'main'
+
+/** `from` is the activity an old per-activity concept came from: it stays in that section's text, as it was. */
+const concepts = (v: unknown, from?: ActivityKey): ConceptEntry[] =>
   records(v)
     .map((c): ConceptEntry => {
       const r = rating(c.rating)
-      return { id: str(c.id) || uid(), name: str(c.name), ...(r ? { rating: r } : {}), comment: str(c.comment) }
+      const inNote = from ?? (isKey(c.inNote) ? c.inNote : undefined)
+      return {
+        id: str(c.id) || uid(), name: str(c.name), ...(r ? { rating: r } : {}), comment: str(c.comment),
+        ...(inNote ? { inNote } : {}),
+      }
     })
     .filter((c) => c.name.trim())
 
+/**
+ * Concepts used to be kept per activity. They now belong to the lesson: the old lists are merged into one, and a concept
+ * that was in both keeps one entry (the rated one, else the first) with both details.
+ */
+function lessonConcepts(l: Obj): ConceptEntry[] {
+  const warm = isObj(l.warmup) ? l.warmup.concepts : undefined
+  const main = isObj(l.main) ? l.main.concepts : undefined
+  const all = [...concepts(l.concepts), ...concepts(warm, 'warmup'), ...concepts(main, 'main')]
+  const out = new Map<string, ConceptEntry>()
+  for (const c of all) {
+    const k = c.name.trim().toLowerCase()
+    const had = out.get(k)
+    if (!had) {
+      out.set(k, c)
+      continue
+    }
+    const keep = had.rating || !c.rating ? had : c
+    const other = keep === had ? c : had
+    const comment = [had.comment.trim(), c.comment.trim()].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' ')
+    out.set(k, { ...keep, comment: comment || keep.comment, ...(keep.inNote || !other.inNote ? {} : { inNote: other.inNote }) })
+  }
+  return byId([...out.values()])
+}
+
 const activity = (v: unknown): Activity => {
   const a = isObj(v) ? v : {}
-  return { name: str(a.name), concepts: concepts(a.concepts), details: str(a.details) }
+  return { name: str(a.name), details: str(a.details) }
 }
+
+const logins = (v: unknown): StudentLogin[] =>
+  byId(
+    records(v)
+      .map((x) => ({ id: str(x.id) || uid(), site: str(x.site), username: str(x.username), password: str(x.password) }))
+      .filter((x) => x.site.trim() || x.username.trim() || x.password),
+  )
 
 const jots = (v: unknown): Jot[] =>
   records(v).map((j) => ({ id: str(j.id) || uid(), at: num(j.at, 0), text: str(j.text) })).filter((j) => j.text)
@@ -63,7 +101,9 @@ const THEMES: Theme[] = ['system', 'light', 'dark']
  */
 function sanitize(raw: Obj): AppData {
   const students = byId(
-    records(raw.students).map((s): Student => ({ id: str(s.id), firstName: str(s.firstName) || 'Student', createdAt: num(s.createdAt, 0) })),
+    records(raw.students).map((s): Student => ({
+      id: str(s.id), firstName: str(s.firstName) || 'Student', createdAt: num(s.createdAt, 0), logins: logins(s.logins),
+    })),
   )
   const studentIds = new Set(students.map((s) => s.id))
 
@@ -97,7 +137,9 @@ function sanitize(raw: Obj): AppData {
           startedAt: num(l.startedAt, 0),
           warmup: activity(l.warmup),
           main: activity(l.main),
+          concepts: lessonConcepts(l),
           nextPlan: str(l.nextPlan),
+          homework: str(l.homework),
           privateNotes: withJots(str(l.privateNotes), old),
           // Quick jots are no longer shown, so their text moves into Private notes (never in the parent note).
           jots: [],

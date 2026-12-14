@@ -10,7 +10,7 @@ const KEY = 'lesson-notes:v1'
 /** Typing changes data on every keystroke, so writes to storage are batched. */
 export const SAVE_DELAY_MS = 400
 
-const blankActivity = (): Activity => ({ name: '', concepts: [], details: '' })
+const blankActivity = (): Activity => ({ name: '', details: '' })
 
 function load(): AppData {
   try {
@@ -130,7 +130,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const addStudent: Store['addStudent'] = useCallback((s) => {
     const id = uid()
-    setData((d) => ({ ...d, students: [...d.students, { ...s, id, createdAt: Date.now() }] }))
+    setData((d) => ({ ...d, students: [...d.students, { ...s, id, createdAt: Date.now(), logins: [] }] }))
     return id
   }, [])
 
@@ -185,7 +185,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         startedAt: Date.now(),
         warmup: blankActivity(),
         main: blankActivity(),
+        concepts: [],
         nextPlan: '',
+        homework: '',
         privateNotes: '',
         jots: [],
         noteEdits: {},

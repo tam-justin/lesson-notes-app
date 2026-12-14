@@ -10,7 +10,7 @@ import { TodayPage } from './Today'
 
 const lesson = (id: string, over: object = {}) => ({
   id, studentId: 's1', projectId: null, date: '2026-10-0' + id.slice(1), startedAt: 1,
-  warmup: { name: '', concepts: [], details: '' }, main: { name: 'Board game', concepts: [], details: '' },
+  warmup: { name: '', details: '' }, main: { name: 'Board game', details: '' },
   nextPlan: '', privateNotes: '', jots: [], noteEdits: {}, noteWritten: false, ...over,
 })
 
@@ -56,7 +56,7 @@ describe('TodayPage', () => {
   })
 
   it('leads with the lesson in progress today, with Continue as the only primary button', () => {
-    seed([lesson('l1', { noteWritten: true }), lesson('l2'), lesson('l3', { date: today(), main: { name: 'Space maze', concepts: [], details: '' } })])
+    seed([lesson('l1', { noteWritten: true }), lesson('l2'), lesson('l3', { date: today(), main: { name: 'Space maze', details: '' } })])
     setup()
     const lead = screen.getByRole('region', { name: 'In progress with Riley' })
     expect(lead).toHaveTextContent('Space maze')
@@ -69,7 +69,7 @@ describe('TodayPage', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       vi.setSystemTime(new Date(2026, 11, 10, 23, 50))
-      seed([lesson('l3', { date: '2026-12-10', main: { name: 'Space maze', concepts: [], details: '' } })])
+      seed([lesson('l3', { date: '2026-12-10', main: { name: 'Space maze', details: '' } })])
       setup()
       expect(screen.getByRole('region', { name: 'In progress with Riley' })).toBeInTheDocument()
       vi.setSystemTime(new Date(2026, 11, 11, 8, 0))
@@ -81,7 +81,7 @@ describe('TodayPage', () => {
   })
 
   it('marks in-progress rows separately from older unwritten notes', () => {
-    seed([lesson('l2'), lesson('l3', { date: today(), main: { name: 'Space maze', concepts: [], details: '' } })])
+    seed([lesson('l2'), lesson('l3', { date: today(), main: { name: 'Space maze', details: '' } })])
     setup()
     const rows = within(screen.getByRole('region', { name: 'Notes to write' })).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('In progress')
@@ -90,19 +90,15 @@ describe('TodayPage', () => {
     expect(rows[1]).toHaveTextContent('Oct 2, 2026')
   })
 
-  it('suggests the student who usually has a lesson on this weekday when nothing is in progress', () => {
-    // Juno's lessons all fall on today's weekday (whole weeks back); Riley's more recent one does not.
+  it('does not guess who is next when nothing is in progress', () => {
     const weeksAgo = (n: number) => new Date(Date.now() - n * 7 * 86400000).toLocaleDateString('en-CA')
-    const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA')
     seed([
       lesson('l1', { studentId: 's2', date: weeksAgo(1), noteWritten: true }),
       lesson('l2', { studentId: 's2', date: weeksAgo(2), noteWritten: true }),
-      lesson('l3', { studentId: 's1', date: daysAgo(1), noteWritten: true }),
     ])
     setup()
-    const lead = screen.getByRole('region', { name: 'Up next: Juno' })
-    expect(within(lead).getByRole('button', { name: /Start lesson/ })).toBeInTheDocument()
-    expect(primaries()).toHaveLength(1)
+    expect(screen.queryByText(/Up next/)).not.toBeInTheDocument()
+    expect(primaries()).toHaveLength(0)
     expect(screen.getByText('All notes written')).toBeInTheDocument()
   })
 
@@ -127,7 +123,7 @@ describe('TodayPage', () => {
   })
 
   it('offers Discard on an empty lesson row', async () => {
-    seed([lesson('l1', { main: { name: '', concepts: [], details: '' } }), lesson('l2')])
+    seed([lesson('l1', { main: { name: '', details: '' } }), lesson('l2')])
     setup()
     expect(screen.getByText('Empty lesson')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Discard empty lesson with Riley/ }))
@@ -182,7 +178,7 @@ describe('leaving an empty lesson', () => {
 
   // As createLesson makes it: dated the day it was started, with the default project (Riley's only active one, p1).
   const fresh = (id: string, over: object = {}) =>
-    lesson(id, { date: today(), startedAt: Date.now(), projectId: 'p1', createdProjectId: 'p1', main: { name: '', concepts: [], details: '' }, ...over })
+    lesson(id, { date: today(), startedAt: Date.now(), projectId: 'p1', createdProjectId: 'p1', main: { name: '', details: '' }, ...over })
 
   it('discards it when you navigate away', async () => {
     seed([fresh('l1')])
@@ -214,7 +210,7 @@ describe('leaving an empty lesson', () => {
   })
 
   it('keeps a lesson that holds only jots from an older version, and does not offer to discard it', async () => {
-    const jotOnly = lesson('l1', { main: { name: '', concepts: [], details: '' }, jots: [{ id: 'j1', at: 1, text: 'asked about clones' }] })
+    const jotOnly = lesson('l1', { main: { name: '', details: '' }, jots: [{ id: 'j1', at: 1, text: 'asked about clones' }] })
     seed([jotOnly])
     open()
     await leave('#/')
@@ -233,7 +229,7 @@ describe('leaving an empty lesson', () => {
   })
 
   it('keeps it when only switching to the Note tab, or when anything was written', async () => {
-    seed([lesson('l1', { main: { name: '', concepts: [], details: '' } })])
+    seed([lesson('l1', { main: { name: '', details: '' } })])
     open()
     await leave('#/lessons/l1/note')
     await userEvent.type(screen.getByRole('textbox', { name: 'Plan for next week' }), 'More levels')

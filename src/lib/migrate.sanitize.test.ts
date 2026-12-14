@@ -4,23 +4,25 @@ import { migrate } from './migrate'
 const student = { id: 's1', firstName: 'Riley', createdAt: 1 }
 const lesson = (over: object = {}) => ({
   id: 'l1', studentId: 's1', projectId: null, date: '2026-10-02', startedAt: 1,
-  warmup: { name: '', concepts: [], details: '' }, main: { name: '', concepts: [], details: '' },
-  nextPlan: '', privateNotes: '', jots: [], noteEdits: {}, noteWritten: false, ...over,
+  warmup: { name: '', details: '' }, main: { name: '', details: '' }, concepts: [],
+  nextPlan: '', homework: '', privateNotes: '', jots: [], noteEdits: {}, noteWritten: false, ...over,
 })
 const v2 = (over: object = {}) => ({ version: 2, students: [student], projects: [], lessons: [lesson()], theme: 'system', lastBackup: null, ...over })
 
 describe('migrate: untrusted data cannot break rendering', () => {
   it('leaves valid v2 data unchanged', () => {
     const out = migrate(v2())
-    expect(out.students).toEqual([student])
+    expect(out.students).toEqual([{ ...student, logins: [] }])
     expect(out.lessons[0]).toMatchObject({ id: 'l1', studentId: 's1', date: '2026-10-02' })
   })
 
   it('fills in missing or wrongly typed lesson fields instead of crashing later', () => {
     const out = migrate(v2({ lessons: [{ id: 'l1', studentId: 's1', warmup: 'oops', main: null, jots: 'x', noteEdits: [], nextPlan: 5 }] }))
     const l = out.lessons[0]
-    expect(l.warmup).toEqual({ name: '', concepts: [], details: '' })
-    expect(l.main).toEqual({ name: '', concepts: [], details: '' })
+    expect(l.warmup).toEqual({ name: '', details: '' })
+    expect(l.main).toEqual({ name: '', details: '' })
+    expect(l.concepts).toEqual([])
+    expect(l.homework).toBe('')
     expect(l.jots).toEqual([])
     expect(l.noteEdits).toEqual({})
     expect(l.nextPlan).toBe('')
@@ -65,17 +67,41 @@ describe('migrate: untrusted data cannot break rendering', () => {
 
   it('keeps a concept with no rating as unrated', () => {
     const out = migrate({ version: 2, students: [{ id: 's1', firstName: 'A' }], lessons: [lesson({ main: { name: '', details: '', concepts: [{ id: 'c', name: 'loops', comment: '' }] } })] })
-    expect(out.lessons[0].main.concepts[0]).not.toHaveProperty('rating')
+    expect(out.lessons[0].concepts[0]).not.toHaveProperty('rating')
   })
 
   it('repairs concepts: bad ratings default, nameless ones go, ids are filled', () => {
     const out = migrate(v2({
       lessons: [lesson({ warmup: { name: 'W', details: 'd', concepts: [{ name: 'loops', rating: 9 }, { name: '  ', rating: 2 }, { id: 'c', name: 'lists', rating: 1, comment: 'hard' }] } })],
     }))
-    const c = out.lessons[0].warmup.concepts
+    const c = out.lessons[0].concepts
     expect(c.map((x) => [x.name, x.rating])).toEqual([['loops', 3], ['lists', 1]])
     expect(c[0].id).toBeTruthy()
     expect(c[1].comment).toBe('hard')
+  })
+
+  it('moves per-activity concepts to the lesson, keeping each in its old section of the note text', () => {
+    const out = migrate(v2({
+      lessons: [lesson({
+        warmup: { name: 'W', details: '', concepts: [{ id: 'a', name: 'loops', comment: 'first try' }, { id: 'b', name: 'events', rating: 4, comment: '' }] },
+        main: { name: 'M', details: '', concepts: [{ id: 'c', name: 'Loops', rating: 2, comment: 'off by one' }] },
+      })],
+    }))
+    expect(out.lessons[0].concepts).toEqual([
+      { id: 'c', name: 'Loops', rating: 2, comment: 'first try off by one', inNote: 'main' },
+      { id: 'b', name: 'events', rating: 4, comment: '', inNote: 'warmup' },
+    ])
+  })
+
+  it('keeps lesson-level concepts, dropping a bad note placement', () => {
+    const out = migrate(v2({ lessons: [lesson({ concepts: [{ id: 'a', name: 'loops', rating: 3, comment: '', inNote: 'warmup' }, { id: 'b', name: 'lists', comment: '', inNote: 'nowhere' }] })] }))
+    expect(out.lessons[0].concepts[0].inNote).toBe('warmup')
+    expect(out.lessons[0].concepts[1]).not.toHaveProperty('inNote')
+  })
+
+  it('repairs student logins: wrong types become blank, empty ones go', () => {
+    const out = migrate(v2({ students: [{ ...student, logins: [{ id: 'x', site: 'Scratch', username: 'riley7', password: 5 }, { site: '' }, 'bad'] }] }))
+    expect(out.students[0].logins).toEqual([{ id: 'x', site: 'Scratch', username: 'riley7', password: '' }])
   })
 
   it('keeps only well-formed note edits', () => {
@@ -99,7 +125,7 @@ describe('migrate: untrusted data cannot break rendering', () => {
   it('also cleans v1 data after converting it', () => {
     const out = migrate({ students: [{ id: 's1', firstName: 'Riley', project: 'Game', language: 'Scratch', createdAt: 1 }], lessons: [{ id: 'l1', studentId: 's1', warmup: 7 }] })
     expect(out.projects[0].name).toBe('Game')
-    expect(out.lessons[0].warmup).toEqual({ name: '', concepts: [], details: '' })
+    expect(out.lessons[0].warmup).toEqual({ name: '', details: '' })
     expect(out.lessons[0].projectId).toBe(out.projects[0].id)
   })
 })

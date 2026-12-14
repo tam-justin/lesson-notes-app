@@ -1,4 +1,4 @@
-import type { Activity, ConceptEntry, Lesson, NoteSection, Rating, Student } from '../types'
+import type { ActivityKey, ConceptEntry, Lesson, NoteSection, Rating, Student } from '../types'
 
 const list = (items: string[]) =>
   items.length <= 1
@@ -61,9 +61,18 @@ function commentSentence(first: string, concept: string, text: string) {
 /** A concept joins the note once it is rated; until then the instructor has not said how it went. */
 const rated = (concepts: ConceptEntry[]) => concepts.filter((c) => c.rating)
 
+/**
+ * The concepts written into an activity's section: only those the instructor chose to put there, once rated. The rest
+ * are listed on the note form already, so repeating them in the text would say everything twice.
+ */
+const inSection = (lesson: Lesson, key: ActivityKey) => rated(lesson.concepts.filter((c) => c.inNote === key))
+
+const KEY_OF: Record<string, ActivityKey> = { Warmup: 'warmup', 'Main activity': 'main' }
+
 /** What an activity says, in one place: both the template note and the AI's facts are built from this. */
-function activityParts(first: string, a: Activity) {
-  const concepts = rated(a.concepts)
+function activityParts(first: string, lesson: Lesson, key: ActivityKey) {
+  const a = lesson[key]
+  const concepts = inSection(lesson, key)
   return {
     name: a.name.trim(),
     concepts: concepts.map((c) => c.name),
@@ -73,13 +82,13 @@ function activityParts(first: string, a: Activity) {
   }
 }
 
-function activityText(first: string, a: Activity, lead: string) {
-  const p = activityParts(first, a)
+function activityText(first: string, lesson: Lesson, key: ActivityKey, lead: string) {
+  const p = activityParts(first, lesson, key)
   // Every concept in the note carries a rating, so the rating sentences already name them all.
   const summary = [
     // No quotes around the activity name: in a note to a parent they read as scare quotes.
     p.name && sentence(`${lead} ${p.name}`),
-    ...ratingSentences(first, rated(a.concepts)),
+    ...ratingSentences(first, inSection(lesson, key)),
     ...p.comments.map((c) => commentSentence(first, c.concept, c.text)),
   ]
     .filter(Boolean)
@@ -92,7 +101,7 @@ export function sectionFacts(student: Pick<Student, 'firstName'>, lesson: Lesson
   if (heading === 'Plan for next week') {
     return lesson.nextPlan.trim() ? [`Plan for next week: ${lesson.nextPlan.trim()}`] : []
   }
-  const p = activityParts(student.firstName, heading === 'Warmup' ? lesson.warmup : lesson.main)
+  const p = activityParts(student.firstName, lesson, KEY_OF[heading] ?? 'main')
   return [
     p.name && `Activity: ${p.name}`,
     p.concepts.length && `Concepts covered: ${list(p.concepts)}`,
@@ -108,20 +117,18 @@ export const activityName = (lesson: Lesson, heading: string) =>
 
 /** Concept names that must appear in a polished version of the section. */
 export function requiredTerms(lesson: Lesson, heading: string): string[] {
-  if (heading === 'Warmup') return rated(lesson.warmup.concepts).map((c) => c.name)
-  if (heading === 'Main activity') return rated(lesson.main.concepts).map((c) => c.name)
-  return []
+  const key = KEY_OF[heading]
+  return key ? inSection(lesson, key).map((c) => c.name) : []
 }
 
-/** Concepts added to the lesson but not rated yet, so not in the note. */
-export const unratedCount = (lesson: Lesson) =>
-  [...lesson.warmup.concepts, ...lesson.main.concepts].filter((c) => !c.rating).length
+/** Concepts chosen for the note text but not rated yet, so not in it. */
+export const unratedCount = (lesson: Lesson) => lesson.concepts.filter((c) => c.inNote && !c.rating).length
 
 export function templateNote(student: Pick<Student, 'firstName'>, lesson: Lesson): NoteSection[] {
   const first = student.firstName
   return [
-    { heading: 'Warmup', body: activityText(first, lesson.warmup, 'We started with') },
-    { heading: 'Main activity', body: activityText(first, lesson.main, 'Our main activity was') },
+    { heading: 'Warmup', body: activityText(first, lesson, 'warmup', 'We started with') },
+    { heading: 'Main activity', body: activityText(first, lesson, 'main', 'Our main activity was') },
     { heading: 'Plan for next week', body: lesson.nextPlan.trim() ? sentence(lesson.nextPlan) : '' },
   ]
 }

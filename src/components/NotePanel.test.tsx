@@ -14,7 +14,8 @@ vi.mock('../lib/llm', async (orig) => ({
 }))
 
 const base = makeLesson({
-  warmup: { name: 'Maze', concepts: [concept('loops', 3)], details: '' },
+  warmup: { name: 'Maze', details: '' },
+  concepts: [concept('loops', 3, '', 'warmup')],
   privateNotes: 'PRIVATE-TEXT',
 })
 
@@ -69,7 +70,7 @@ describe('NotePanel', () => {
   })
 
   it('leaves unrated concepts out of the draft and asks for their rating', () => {
-    render(<Harness initial={makeLesson({ warmup: { name: 'Maze', concepts: [concept('loops', 3), { id: 'v', name: 'variables', comment: 'kept mixing names' }], details: '' } })} />)
+    render(<Harness initial={makeLesson({ warmup: { name: 'Maze', details: '' }, concepts: [concept('loops', 3, '', 'warmup'), { id: 'v', name: 'variables', comment: 'kept mixing names', inNote: 'warmup' }, { id: 'e', name: 'events', comment: '' }] })} />)
     expect(box('Warmup').value).toContain('loops')
     expect(box('Warmup').value).not.toContain('variables')
     expect(screen.getByText(/Still blank/)).toHaveTextContent('Rate 1 concept to add it to the note.')
@@ -153,7 +154,7 @@ describe('NotePanel', () => {
   it('picks up main-activity concepts added after the note was first viewed', () => {
     render(<Harness />)
     expect(box('Main activity').value).toBe('')
-    setLesson({ ...latest, main: { name: 'Enemies', concepts: [concept('lists', 2)], details: '' } })
+    setLesson({ ...latest, main: { name: 'Enemies', details: '' }, concepts: [...latest.concepts, concept('lists', 2, '', 'main')] })
     return screen.findByLabelText('Main activity').then((el) => {
       expect((el as HTMLTextAreaElement).value).toContain('needed some support with lists')
     })
@@ -164,7 +165,7 @@ describe('NotePanel', () => {
     await userEvent.type(box('Main activity'), 'My own words.')
     expect(screen.getByRole('button', { name: /Undo my changes/ })).toBeInTheDocument()
 
-    setLesson({ ...latest, main: { name: 'Enemies', concepts: [concept('lists', 2)], details: '' } })
+    setLesson({ ...latest, main: { name: 'Enemies', details: '' }, concepts: [...latest.concepts, concept('lists', 2, '', 'main')] })
     expect(await screen.findByText(/The lesson changed since you edited/)).toBeInTheDocument()
     expect(box('Main activity').value).toBe('My own words.')
     // The updated draft can be read before choosing.
@@ -178,7 +179,7 @@ describe('NotePanel', () => {
   it('"Keep mine" dismisses the warning without changing the text', async () => {
     render(<Harness />)
     await userEvent.type(box('Main activity'), 'Mine.')
-    setLesson({ ...latest, main: { name: 'X', concepts: [], details: '' } })
+    setLesson({ ...latest, main: { name: 'X', details: '' } })
     await userEvent.click(await screen.findByRole('button', { name: 'Keep mine' }))
     expect(screen.queryByText(/The lesson changed since you edited/)).not.toBeInTheDocument()
     expect(box('Main activity').value).toBe('Mine.')

@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from '../lib/migrate'
 import { StoreProvider } from '../store'
 import { flushSave } from '../test/helpers'
@@ -43,16 +43,35 @@ beforeEach(() => {
 })
 
 describe('LessonPage', () => {
-  it('shows the parent note on the lesson page and updates it as main-activity concepts are added', async () => {
+  it('keeps lesson concepts out of the parent note until one is put into a section', async () => {
     renderLesson()
     const summary = screen.getByRole('region', { name: 'Parent note' })
     expect(within(summary).getAllByText('Nothing yet')).toHaveLength(3)
 
-    const main = screen.getByRole('region', { name: 'Main activity' })
-    await userEvent.type(within(main).getByPlaceholderText(/Add a concept/), 'for loops{Enter}')
-    await userEvent.click(within(main).getByRole('radio', { name: /Needed support/ }))
+    const concepts = screen.getByRole('region', { name: 'Concepts' })
+    await userEvent.type(within(concepts).getByPlaceholderText(/Add a concept/), 'for loops{Enter}')
+    await userEvent.click(within(concepts).getByRole('radio', { name: /Needed support/ }))
+    expect(summary).not.toHaveTextContent('for loops')
 
+    await userEvent.selectOptions(within(concepts).getByRole('combobox', { name: 'Write for loops into the note' }), 'main')
     expect(summary).toHaveTextContent('Maya needed some support with for loops.')
+  })
+
+  it('keeps homework on the lesson, out of the note, with its own Copy on the Note tab', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const { unmount } = renderLesson()
+    await userEvent.type(screen.getByRole('textbox', { name: /Homework/ }), 'Finish level 2')
+    expect(screen.getByRole('region', { name: 'Parent note' })).not.toHaveTextContent('level 2')
+    await flushSave()
+    unmount()
+
+    renderLesson('note')
+    for (const box of screen.getAllByRole('textbox')) expect(box).not.toHaveValue(expect.stringContaining('level 2'))
+    const hw = screen.getByRole('region', { name: 'Homework' })
+    expect(hw).toHaveTextContent('Finish level 2')
+    await userEvent.click(within(hw).getByRole('button', { name: /Copy homework/ }))
+    expect(writeText).toHaveBeenCalledWith('Finish level 2')
   })
 
   it('has no quick-jot UI; old jots appear in Private notes, never in the parent note', async () => {
@@ -140,8 +159,9 @@ describe('LessonPage', () => {
       stored.lessons.push({
         ...stored.lessons[0],
         id: 'l0', date: '2026-09-25',
-        warmup: { name: 'Quiz', concepts: [{ id: 'c1', name: 'variables', rating: 3, comment: '' }], details: '' },
-        main: { name: 'Maze', concepts: [{ id: 'c2', name: 'loops', rating: 2, comment: '' }], details: '' },
+        warmup: { name: 'Quiz', details: '' },
+        main: { name: 'Maze', details: '' },
+        concepts: [{ id: 'c1', name: 'variables', rating: 3, comment: '' }, { id: 'c2', name: 'loops', rating: 2, comment: '' }],
         nextPlan: 'add a second level',
       })
       localStorage.setItem('lesson-notes:v1', JSON.stringify(stored))
@@ -163,7 +183,7 @@ describe('LessonPage', () => {
       const l0 = stored.lessons.find((l: { id: string }) => l.id === 'l0')
       stored.lessons.push({
         ...l0, id: 'lx', date: '2026-09-28', nextPlan: '',
-        warmup: { name: '', concepts: [], details: '' }, main: { name: '', concepts: [], details: '' },
+        warmup: { name: '', details: '' }, main: { name: '', details: '' }, concepts: [],
       })
       localStorage.setItem('lesson-notes:v1', JSON.stringify(stored))
       renderLesson()
@@ -180,14 +200,12 @@ describe('LessonPage', () => {
       expect(within(main).getByLabelText('Activity')).toHaveValue('Add a second level')
     })
 
-    it('offers each section last week’s concepts, added unrated', async () => {
+    it('offers last week’s concepts, added unrated', async () => {
       renderLesson()
-      const main = screen.getByRole('region', { name: 'Main activity' })
-      expect(within(main).queryByRole('button', { name: 'Add variables' })).not.toBeInTheDocument()
-      await userEvent.click(within(main).getByRole('button', { name: 'Add loops' }))
-      expect(within(main).getByText('Not rated yet')).toBeInTheDocument()
-      const warmup = screen.getByRole('region', { name: 'Warmup' })
-      expect(within(warmup).getByRole('button', { name: 'Add variables' })).toBeInTheDocument()
+      const concepts = screen.getByRole('region', { name: 'Concepts' })
+      await userEvent.click(within(concepts).getByRole('button', { name: 'Add loops' }))
+      expect(within(concepts).getByText('Not rated yet')).toBeInTheDocument()
+      expect(within(concepts).getByRole('button', { name: 'Add variables' })).toBeInTheDocument()
     })
   })
 

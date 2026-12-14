@@ -1,6 +1,7 @@
-import { ArrowLeft, Check, Lock, Pencil, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, Check, Copy, Lock, Pencil, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivitySection } from '../components/ActivitySection'
+import { ConceptEditor } from '../components/ConceptEditor'
 import { NotePanel } from '../components/NotePanel'
 import { NoteSummary } from '../components/NoteSummary'
 import { ProjectDialog } from '../components/ProjectDialog'
@@ -29,10 +30,9 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
     .filter((l) => l.studentId === student.id && l.id !== id && (l.date < lesson.date || (l.date === lesson.date && l.startedAt < lesson.startedAt)))
     .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt)
   const previous = earlier.find((l) => l.nextPlan.trim())
-  // Last week's concepts, per section, to repeat with one tap.
+  // Last week's concepts, to repeat with one tap.
   // The latest earlier lesson that has concepts, so one opened by mistake and left empty doesn't hide them.
-  const last = earlier.find((l) => l.warmup.concepts.length + l.main.concepts.length > 0)
-  const lastWeek = (a: 'warmup' | 'main') => last?.[a].concepts.map((c) => c.name) ?? []
+  const lastWeek = earlier.find((l) => l.concepts.length > 0)?.concepts.map((c) => c.name) ?? []
   const project = data.projects.find((p) => p.id === lesson.projectId)
   const projectLabel = project ? `${project.name}${project.language ? ` (${project.language})` : ''}` : 'No project'
 
@@ -127,6 +127,7 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
       {view === 'note' ? (
         <div className="max-w-3xl space-y-8">
           <NotePanel student={student} lesson={lesson} onChange={patch} />
+          {lesson.homework.trim() && <HomeworkCopy text={lesson.homework.trim()} />}
           {deleteButton}
         </div>
       ) : (
@@ -149,7 +150,6 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                 title="Warmup"
                 activity={lesson.warmup}
                 onChange={(warmup) => patch({ warmup })}
-                lastWeek={lastWeek('warmup')}
                 namePlaceholder="e.g. Fix the broken maze script"
                 detailsLabel="How did it go?"
                 detailsPlaceholder="Did they struggle or breeze through? Anything notable."
@@ -159,14 +159,25 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
                 title="Main activity"
                 activity={lesson.main}
                 onChange={(main) => patch({ main })}
-                lastWeek={lastWeek('main')}
                 namePlaceholder="e.g. Add enemy spawning to the game"
                 detailsLabel="Progress and struggles"
                 detailsPlaceholder="What progress was made? Which parts were hard?"
               />
+              <section aria-labelledby="concepts" aria-describedby="concepts-hint" className="rounded-lg border border-line bg-surface p-5">
+                <h2 id="concepts" className="text-xl font-semibold">Concepts</h2>
+                <p id="concepts-hint" className="mb-3 text-sm text-muted">
+                  For the whole lesson. They’re listed separately on the note form, so they stay out of the note text unless you put one in.
+                </p>
+                <ConceptEditor concepts={lesson.concepts} lastWeek={lastWeek} onChange={(concepts) => patch({ concepts })} />
+              </section>
               <section aria-labelledby="next" className="rounded-lg border border-line bg-surface p-5">
                 <h2 id="next" className="mb-3 text-xl font-semibold">Plan for next week</h2>
                 <Textarea value={lesson.nextPlan} placeholder="What will we work on next?" aria-labelledby="next" onChange={(e) => patch({ nextPlan: e.target.value })} />
+              </section>
+              <section aria-labelledby="homework" className="rounded-lg border border-line bg-surface p-5">
+                <h2 id="homework" className="text-xl font-semibold">Homework <span className="text-base font-normal text-muted">(optional)</span></h2>
+                <p className="mb-3 text-sm text-muted">Kept for reference, not added to the note. It goes in the homework box on the note form.</p>
+                <Textarea value={lesson.homework} placeholder="What should they do before next week?" aria-labelledby="homework" onChange={(e) => patch({ homework: e.target.value })} />
               </section>
               <section aria-labelledby="private" className="hatch rounded-lg border border-private-line bg-private-bg p-5 text-private-fg focus-within:ring-2 focus-within:ring-private-fg">
                 <h2 id="private" className="flex items-center gap-2 text-xl font-semibold"><Lock size={18} aria-hidden />Private notes</h2>
@@ -210,5 +221,40 @@ export function LessonPage({ id, view }: { id: string; view: 'capture' | 'note' 
         }}
       />
     </>
+  )
+}
+
+/** Homework has its own box on the note form, so it is shown apart from the note with its own Copy. */
+function HomeworkCopy({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setFailed(false)
+      setCopied(true)
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      setFailed(true)
+    }
+  }
+  return (
+    <section aria-labelledby="homework-copy" className="rounded-lg border border-line bg-surface p-4">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="homework-copy" className="text-lg font-semibold">Homework</h2>
+        <Button variant="ghost" onClick={copy}>
+          {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+          {copied ? 'Copied' : 'Copy homework'}
+        </Button>
+      </div>
+      <p className="mb-2 text-sm text-muted">Not part of the note. Paste it into the homework box on the note form.</p>
+      <p className="whitespace-pre-line">{text}</p>
+      <div role="status" className="empty:hidden">
+        {failed && <p className="mt-2 text-sm">Copy was blocked by the browser. Select the text and copy it manually.</p>}
+      </div>
+    </section>
   )
 }

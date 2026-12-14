@@ -186,11 +186,8 @@ describe('polishSection', () => {
 
 describe('sectionFacts', () => {
   const l = lesson({
-    main: {
-      name: 'Tic Tac Toe',
-      concepts: [concept('loops', 3), concept('lists', 2, 'indexing was tricky')],
-      details: 'built the board',
-    },
+    main: { name: 'Tic Tac Toe', details: 'built the board' },
+    concepts: [concept('loops', 3, '', 'main'), concept('lists', 2, 'indexing was tricky', 'main'), concept('events', 4)],
     nextPlan: 'add a scoreboard',
   })
 
